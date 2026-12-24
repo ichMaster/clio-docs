@@ -230,7 +230,7 @@ The browser opens one SSE connection. Events carry identifiers and states, not d
 
 One TypeScript application serves all three clients, with a responsive layout for phones. Version and proposal diffs are computed in the browser from two texts that the server returns.
 
-**Diff view.** Changes are shown in formatted text, with a switch to Markdown (A14). Milkdown has a `diff` plugin made for reviewing changes. It has not been tested here; M2 begins with a trial of it on documents with tables and lists. If it is not suitable, the diff library renders the formatted blocks.
+**Diff view.** Changes are shown in formatted text, with a switch to Markdown: inside the document on a computer, on a separate page on a phone (A14). Milkdown has a `diff` plugin made for reviewing changes. It has not been tested here; M2 begins with a trial of it on documents with tables and lists. If it is not suitable, the diff library renders the formatted blocks.
 
 **Language.** The interface is in English only (A11). The server returns codes, not messages, and the interface turns them into texts. Dates use the browser's `Intl` functions with the fixed locale `en-GB`, so they stay in English in a browser set to another language.
 
@@ -275,4 +275,4 @@ tools/      Development scripts
 | The editor changes Markdown the user did not touch | Unchanged blocks keep their source text; a test edits one block of each sample document and checks that nothing else changed |
 | The editor and the server number blocks differently | Both are tested on the same sample documents |
 | Claude subscription access changes or ends | External agents use the same interface and do not depend on it; Tiro can use an API key without code changes |
-| Diffs of long documents are hard to read | Unchanged parts are folded; the trial in the Roadmap checks this on real documents |
+| Diffs of long documents are hard to read | On a computer the document opens at the changed text; on a phone only the changed blocks are shown; the trial in the Roadmap checks this on real documents |

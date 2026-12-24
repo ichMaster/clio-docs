@@ -135,7 +135,7 @@ The main cycle works with an external agent.
 - [ ] Write the function that moves comment anchors, and choose the similarity threshold on sample documents.
 - [ ] Build comments beside the text: create, reply, close, reopen, status.
 - [ ] Build proposals from changed blocks and the three-way merge.
-- [ ] Build the review screen with formatted and Markdown views, the list of pending proposals, accept and reject.
+- [ ] Build proposal review inside the document with formatted and Markdown views, accept and reject, and the list of pending proposals.
 - [ ] Build the MCP server with its six tools and error messages, and mount it at `/mcp`.
 - [ ] Add tokens to Settings: create, show once, last use, revoke.
 - [ ] Build the event stream and reloading after a reconnect.
@@ -221,7 +221,7 @@ The cycle works on all three clients.
 **Tasks**
 
 - [ ] Adapt the library, document, comments, chat and Settings to a phone screen.
-- [ ] Build the one-column diff with Accept and Reject at the bottom of the screen.
+- [ ] Build the separate review page with a one-column diff and with Accept and Reject at the bottom of the screen.
 - [ ] Show the number of pending proposals.
 - [ ] Build the Mac app on pywebview, which keeps the user signed in, and describe how to install it.
 - [ ] Check all screens for text that is cut off.
@@ -292,4 +292,4 @@ The concept does not specify the points below. The author confirmed all of them 
 | A11 | The interface is in English only. Documents and comments can be in any language | The author's choice | UX, Architecture |
 | A12 | Tiro uses `claude-opus-5-6`, replies in the language of the comment, and has limits of 5 minutes for a comment, 10 for a chat message, and 20 turns | Starting values, to be adjusted in M3 | UX, Architecture |
 | A13 | Markdown files can be imported and exported by hand | The trial needs the author's existing documents. This is a one-time copy, not the synchronization that the concept postpones | UX, Access |
-| A14 | Changes are shown in formatted text, with a switch to Markdown | Tables in Markdown are hard to read, especially on a phone | UX, Architecture |
+| A14 | Changes are shown in formatted text, with a switch to Markdown. On a computer they are marked inside the document, on a phone they are on a separate page | Tables in Markdown are hard to read, especially on a phone. Review inside the document is the author's choice; a phone has no room for the text and the comment side by side | UX, Architecture |
