@@ -4,9 +4,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository state
 
-No application code exists yet. The only project content is the product concept in `specification/concept/`. The two files there are byte-identical; each holds the full concept in Ukrainian followed by the same text in English. Treat that concept as the source of truth for scope and design.
+No application code exists yet, so there are no build, lint or test commands. Milestone M0 in the roadmap adds them; record them here then.
 
-There are no build, lint or test commands yet. The `.gitignore` is the standard GitHub Python template.
+The repository holds specifications, in English only:
+
+| File | Contents |
+| --- | --- |
+| `specification/concept/Clio Docs Concept.md` | The author's decisions. If another file contradicts it, the concept is right |
+| `specification/Vision.md` | Problem, principles, what the prototype has to prove |
+| `specification/UX.md` | Screens, use cases UC-1 to UC-11, comment and proposal states |
+| `specification/Architecture.md` | Processes, data model, mechanisms, deployment |
+| `specification/Access.md` | Permissions, authentication, REST endpoints, events, MCP tools |
+| `specification/Roadmap.md` | Milestones M0 to M6 and the working assumptions A1 to A10 |
+
+The working assumptions A1 to A10 settle points the concept leaves open. The author confirmed them on 2026-12-24, so treat them as decisions. When one changes, update every file listed in its row.
 
 ## What is being built
 
@@ -32,20 +43,14 @@ These were settled in the concept; implementation should follow them rather than
 
 ## Planned architecture
 
-- **One Python process (FastAPI)** hosts the REST API, the SSE stream, the background agent queue, Tiro (Claude Agent SDK for Python) and the MCP server (official MCP Python SDK, token auth).
-- **Storage:** SQLite through SQLAlchemy, a single file.
-- **Frontend:** TypeScript without a heavy framework, Milkdown as the editor, a text diff library for proposals and version comparison, responsive layout. The same web UI is served to the desktop browser, to phones (where reading, Tiro chat and accepting or rejecting proposals are the priority) and to a pywebview Mac app that only wraps it. There are no separate frontends.
-- **Deployment:** Docker.
+One FastAPI process (one uvicorn worker) hosts the REST API, SSE, the MCP server and the agent queue; the Claude Agent SDK starts Tiro as a `claude` subprocess that connects back to `/mcp` over HTTP. Storage is one SQLite file. One TypeScript interface with Milkdown serves the browser, phones and the pywebview Mac app. Details are in `specification/Architecture.md`.
 
-Data model (five entities):
+Facts that are easy to get wrong:
 
-| Entity | Fields |
-| --- | --- |
-| Folder | name, place in the tree |
-| Document | name, folder, current version |
-| Version | full Markdown text, author (user or agent), time, source proposal |
-| Comment | document, paragraph, prompt text, author, state, replies |
-| Proposal | comment it answers, agent, proposed text, state (pending, accepted, rejected) |
+- REST handlers and MCP tools must call the same service functions, so each rule exists once.
+- `mcp` 2.x uses `MCPServer`; examples for 1.x do not apply. FastAPI dependencies do not protect the mounted `/mcp`, and the host application must run `mcp.session_manager.run()` in its lifespan.
+- Milkdown rewrites `[[document]]` as `\[\[document]]` when it saves, unless its Markdown `text` handler is replaced. Opening a document must never save it.
+- `ANTHROPIC_API_KEY` takes precedence over the subscription token `CLAUDE_CODE_OAUTH_TOKEN`; do not set it. Do not build a Claude sign-in into the web interface.
 
 ## Out of prototype scope
 

@@ -1,0 +1,147 @@
+# Clio Docs: UX and use cases
+
+This file describes what the user sees and does in the prototype. Marks such as (A1) refer to the [working assumptions](Roadmap.md#working-assumptions): behaviour the concept does not specify, chosen here and confirmed by the author.
+
+## Actors
+
+| Actor | What they do |
+| --- | --- |
+| User | Writes documents, leaves comments, chats with Tiro, accepts or rejects proposals. There is exactly one user. |
+| Tiro | The built-in agent. Answers every new comment and every chat message. |
+| External agent | Any agent connected over MCP with a token. Reads documents, leaves comments, creates proposals. |
+
+## Screens
+
+| Screen | Contents |
+| --- | --- |
+| Sign-in | One password field (A7). |
+| Library | The folder tree. On a computer it is the left panel; on a phone it is a separate page. |
+| Document | The editor in the middle; comments beside the paragraphs they belong to; a history button. |
+| Proposal review | The diff between the current text and the proposal, with Accept and Reject. |
+| Pending proposals | All proposals waiting for a decision, across the library. |
+| History | The list of versions with author and time, comparison of two versions, rollback. |
+| Chat | One conversation with Tiro for the whole library. A side panel on a computer, a full page on a phone. |
+| Settings | Tokens for external agents and the state of the connection to Claude. |
+
+## Use cases
+
+### UC-1. Sign in
+
+1. The user opens the address of the service and enters the password.
+2. The library opens. The browser stays signed in until the session expires or the user signs out.
+
+If the password is wrong, the page says so and keeps the field in focus. After repeated failures the page says when the next attempt is possible.
+
+### UC-2. Organize the library
+
+1. The user creates a folder or a document in the selected folder and types its name.
+2. The user renames an item in place, or moves it by dragging it or by choosing "Move to…".
+3. The user deletes an item after a confirmation that names it. For a folder, the confirmation also states how many documents it contains. Deletion is permanent (A9).
+
+"Move to…" must exist beside dragging, because dragging in a tree is unreliable on a phone.
+
+### UC-3. Write and edit a document
+
+1. The user opens a document and types. Formatting appears directly in the text.
+2. The text is saved automatically. The header shows "Saving…", then "Saved".
+3. A version is added to the history when the user presses Cmd+S or Ctrl+S, leaves the document, or stops typing for five minutes (A1).
+
+- **No connection:** the header shows "Not saved: no connection". The text stays in the editor, and saving is retried until it succeeds.
+- **The document was changed on another device:** the editor does not overwrite the newer text. It shows both texts as a diff and asks which one to keep.
+- **Links:** the user can type `[[document]]`. The text is kept exactly as typed; it does not work as a link in the prototype.
+
+### UC-4. Ask for an edit with a comment
+
+This is the main use case.
+
+1. The user selects a paragraph, or any other block such as a heading, list or table (A2), and chooses "Comment".
+2. The user writes an instruction, for example "Make this shorter and drop the second example", and sends it.
+3. The comment appears beside the paragraph with the status "Waiting for Tiro", then "Tiro is working".
+4. The status changes to "Proposal ready" without a page reload. The user continues with UC-5.
+
+- **The user keeps writing meanwhile:** the editor is never locked while Tiro works.
+- **Tiro needs clarification or the comment is a question:** Tiro answers with a reply instead of a proposal (A5). The user continues with UC-6.
+- **Tiro fails:** the comment shows "Tiro could not answer", the reason and a "Try again" button. The comment stays open.
+- **The paragraph is deleted:** the comment closes automatically.
+- **The paragraph is split:** the comment stays on the first part.
+
+### UC-5. Review a proposal
+
+1. The user opens the proposal from the comment, the chat or the list of pending proposals.
+2. The screen shows the instruction, the agent's name and the diff against the current text. Unchanged parts of a long document are folded.
+3. The user accepts. The document shows the new text, the history gets a version with the agent as author, and the comment closes.
+
+- **The user rejects:** the document does not change. The comment stays open, so the user can reply with a more precise instruction (A5).
+- **The document changed after the proposal was made, in other paragraphs:** the diff is shown against the current text and the proposal can be accepted as usual (A3).
+- **The same paragraph was changed:** Accept is disabled. The screen shows where the two texts disagree and offers "Ask for a new proposal" (A3).
+- **The user accepted by mistake:** the user returns to the previous version through UC-8.
+
+### UC-6. Continue a comment thread
+
+1. The user writes a reply under an open comment, for example after rejecting a proposal.
+2. Tiro reads the whole thread and returns a new proposal or a reply (A5).
+3. A new proposal replaces the previous pending one, so a comment never has two proposals waiting.
+
+The user can close a comment at any time without accepting anything (A5). Closed comments are hidden by default and can be shown.
+
+### UC-7. Chat with Tiro
+
+1. The user opens the chat and writes a message. Typing `[[` opens a list of documents to reference.
+2. Tiro's answer appears as it is being written.
+3. If the user asks for an edit, Tiro creates a proposal. The chat shows it as a card with the document name and a "Review" button that opens UC-5.
+
+There is one conversation for the whole library. Tiro cannot create, move or delete documents; if asked, it says so.
+
+### UC-8. Compare and roll back versions
+
+1. The user opens the history. Each entry shows the time and the author; an agent's entry also links to its proposal and comment.
+2. The user selects a version to see how it differs from the current text, or selects two versions to compare them.
+3. The user chooses "Restore this version". The old text becomes a new version, so nothing is removed from the history.
+
+### UC-9. Connect an external agent
+
+1. In Settings, the user creates a token and gives it a name, for example "Claude Code on my laptop".
+2. The token and the MCP address are shown with a copy button. The page states that the token will not be shown again.
+3. The user adds them to the agent's configuration. Settings shows when the token was last used.
+4. Comments and proposals from this agent appear under the token's name.
+5. The user revokes the token at any time. The agent loses access immediately; its earlier comments and proposals remain.
+
+### UC-10. Work from the phone
+
+1. The user opens the same address on the phone. A counter shows how many proposals are waiting.
+2. The user opens a proposal, reads the diff in one column and accepts or rejects it with buttons at the bottom of the screen.
+3. The user can also read documents, leave comments and chat with Tiro.
+
+Reading, chat and decisions on proposals are the priority on a phone. Editing text works, but the layout is not optimized for long writing.
+
+### UC-11. Restore Tiro's access to Claude
+
+1. The authorization expires, is revoked or was never set up. New comments show "Tiro is not connected to Claude".
+2. Settings shows the same state with the steps to authorize again. The user performs them on the server, as described in [Access](Access.md#tiro-and-the-claude-subscription).
+3. The user presses "Try again" on the affected comments.
+
+If the subscription's usage limit is reached, the message says so instead of asking for a new authorization. Writing, versions and external agents work normally in both cases.
+
+## States
+
+A comment has two stored states, open and closed. The status shown to the user is more detailed:
+
+| Status | Meaning | What the user can do |
+| --- | --- | --- |
+| Waiting for Tiro | In the queue | Close |
+| Tiro is working | A run is in progress | Close |
+| Proposal ready | A proposal is pending | Review, reply, close |
+| Tiro replied | The last entry is Tiro's reply | Reply, close |
+| Tiro could not answer | The run failed | Try again, reply, close |
+| Proposal rejected | The user rejected the last proposal | Reply, close |
+| Closed | A proposal was accepted, the paragraph was deleted, or the user closed the comment | Read |
+
+A proposal is pending, accepted or rejected. Closing a comment rejects its pending proposal (A5).
+
+## Rules for the interface
+
+- The user can always tell who wrote a text: the user, Tiro or a named external agent.
+- Additions and deletions in a diff differ by more than colour: deleted text is struck through and added text is underlined.
+- Every error message says what happened, whether text was lost, and what to do next.
+- Actions on a phone need no hover, and buttons are at least 44 × 44 points.
+- The Mac app shows the same interface as the browser and adds no features of its own.
