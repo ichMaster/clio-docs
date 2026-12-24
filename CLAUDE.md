@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-This is a **spec-first repository with no application code yet**: no build, no lint, no tests. Phase v0.1 of the roadmap creates them. What exists is the specification, the development pipeline in `.claude/skills/` and `tools/claude_time.py`.
+This is a **spec-first repository with no application code yet**: no build, no lint, no tests. Phase v0.1 of the roadmap creates them. What exists is the specification, the development pipeline in `.claude/skills/` (described in [docs/PIPELINE.md](docs/PIPELINE.md)) and `tools/claude_time.py`.
 
 The specification is the source of truth. Read it before writing code:
 
@@ -14,7 +14,7 @@ The specification is the source of truth. Read it before writing code:
 - [specification/features/UX.md](specification/features/UX.md) — screens, use cases UC-1 to UC-12, comment and proposal states.
 - [specification/features/ACCESS.md](specification/features/ACCESS.md) — permissions, authentication, REST endpoints, events, MCP tools.
 - [specification/features/clio-docs-concept-en.md](specification/features/clio-docs-concept-en.md) — the author's concept. If another file contradicts it, the concept is right, except where ROADMAP.md §Decisions records a later decision.
-- `specification/roadmap/implementation/` — written by the skills: issues, GitHub reports, execution reports and code reviews of each phase.
+- `specification/roadmap/implementation/vA.B.md` — one file per phase, written by the skills: the plan, the owner's decisions and the review findings.
 
 The decisions A1 to A14 settle points the concept leaves open. When one changes, update every file listed in its row.
 
@@ -78,27 +78,21 @@ CI (`.github/workflows/ci.yml`) runs the same gates on every push, builds the Do
 - **Faults and tests.** Correct a fault by first writing a test that fails because of it. Do not delete, skip or weaken a test to make a run pass. Change a test only when the specification changes.
 - **Automated tests never call Claude.** The test agent takes its place.
 - **Contracts and specifications change with the code.** A change to a contract updates ARCHITECTURE.md (and ACCESS.md or UX.md) and its contract test in the same commit.
-- **Versioning `A.B.C`.** Roadmap phase `vA.B` → version `A.B.0`; `C` is a fix after the phase's release. Never change the version, `RELEASE.txt` or tags without the owner's explicit confirmation; starting `/ship-phase` or `/ship-solution` is that confirmation for its run.
-- **ROADMAP status.** The **Status:** lines, the status table and the "Progress by phase" table are always current: 🟡 with the start date and time when a phase's issues are generated, ✅ when its `A.B.0` tag is cut. When a phase ends, record Claude's working time at once with `python3 tools/claude_time.py --since <start> --until <end>`, because Claude Code deletes old session logs.
-- **Issue ids** are `CLIO-###`, numbered through all phases and never reused.
-- **Commits.** One issue is one commit: `CLIO-###: <title>`. Everything in the repository is in English.
-- **The repository is public.** No secrets, no personal documents in `samples/` or tests, no private addresses in issues or reports.
+- **Versioning `A.B.C`.** Roadmap phase `vA.B` → version `A.B.0`; `C` is a fix after the phase's release. Never change the version, `RELEASE.txt` or tags without the owner's explicit confirmation; in `/ship-phase` that is the owner's confirmation of the manual checks.
+- **ROADMAP status.** The **Status:** lines, the status table and the "Progress by phase" table are always current: 🟡 when the owner has approved the phase's plan, with the date and time when the work on it started, ✅ when its `A.B.0` tag is cut. When a phase ends, record Claude's working time at once with `python3 tools/claude_time.py --since <start> --until <end>`, because Claude Code deletes old session logs.
+- **Commits.** One step of a phase's plan is one commit: `v0.2: <what changed>`, with the DoD items it completes in the body. A correction is `fix(<area>): <what was wrong>`. Everything in the repository is in English.
+- **Review findings.** HIGH and MEDIUM ones are corrected at once, each with a regression test. LOW ones are only recorded in the phase file.
+- **The repository is public.** No secrets, no personal documents in `samples/` or tests, no private addresses in the phase files or release notes.
+- **GitHub issues** are for faults and wishes that come up in use. The plan of a phase does not go there.
 
 ## Workflow skills
 
-In `.claude/skills/`, adapted from the Lumi project. They pass files in `specification/roadmap/implementation/` to each other.
+In `.claude/skills/`. The reasons behind them are in [docs/PIPELINE.md](docs/PIPELINE.md).
 
 | Skill | What it does |
 | --- | --- |
-| `/generate-issues <vA.B>` | Splits one phase into dependency-ordered issues, `vA.B-issues.md`, checked against the real code |
-| `/reconcile-issues <vA.B>` | Checks an existing issues file against the real code and corrects it in place; implements nothing |
-| `/upload-issues <file>` | Creates the GitHub issues with labels and dependencies; writes `vA.B-github-report.md` |
-| `/execute-issues <vA.B::phase>` | Implements the GitHub issues: code with tests, gates, one commit per issue, push, close; writes `vA.B-execution-report.md` |
-| `/execute-issues-file <vA.B>` | The same from the local issues file, without GitHub issues |
-| `/review-and-fix-issues [target]` | Reviews a phase, an area or the branch, fixes the "fix now" findings with regression tests; writes `<scope>-code-review.md`. Never releases |
-| `/harden-findings` | Fixes the HIGH and MEDIUM findings that the reviews left open; can cut a patch release |
-| `/release-version <A.B.C>` | Checks that the phase is finished, updates `VERSION`, `RELEASE.txt` and the ROADMAP, commits, tags and pushes |
-| `/ship-phase <selector>` | The whole loop for each phase: generate, upload, execute, review and fix, release; the hardening sweep at the end |
-| `/ship-solution [selector]` | The same loop from existing issues files, without GitHub issues |
+| `/ship-phase [vA.B]` | Delivers one phase: plan, the owner's approval, code with tests, a try in the browser, review, the owner's checks, release. Continues an interrupted phase |
+| `/review-phase [target]` | An independent agent looks for faults in a phase, an area or everything since the last release; HIGH and MEDIUM ones are corrected. Never releases |
+| `/release-version <A.B.C>` | Checks that a phase is finished, updates `VERSION`, `RELEASE.txt` and the ROADMAP, commits, tags and pushes |
 
-All of them except `/generate-issues` commit and push on their own. Start them only when the owner asks.
+All three commit and push on their own. Start them only when the owner asks.

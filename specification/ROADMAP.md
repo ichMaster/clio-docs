@@ -6,7 +6,7 @@ The order gets the main cycle of comment, proposal, acceptance and version worki
 
 **Versioning (`A.B.C`).** `A` = roadmap version, `B` = phase within it, `C` = a fix after the phase was released. Roadmap phase `vA.B` → semver `A.B.0`; a fix after it bumps `C`. Releases are cut per phase. Never bump the version without explicit confirmation.
 
-**Status** (from the release tags; kept current by the pipeline: a phase turns 🟡 when its issues are generated and ✅ when its `A.B.0` tag is cut): ✅ **Closed** — released · 🟡 **In progress** — being built · 🔲 **Planned** — not started. Each version and each phase carries its own **Status:** line under its heading.
+**Status** (from the release tags; kept current by the pipeline: a phase turns 🟡 when the owner has approved its plan and ✅ when its `A.B.0` tag is cut): ✅ **Closed** — released · 🟡 **In progress** — being built · 🔲 **Planned** — not started. Each version and each phase carries its own **Status:** line under its heading.
 
 | Version | Status | Releases |
 |---------|--------|----------|
@@ -16,7 +16,7 @@ The order gets the main cycle of comment, proposal, acceptance and version worki
 
 | Phase | Status | Started | Finished | Claude's working time | Release |
 |-------|--------|---------|----------|-----------------------|---------|
-| Specifications | ✅ Closed | 2026-12-24 18:13 | 2026-12-24 23:23 | 41 min | — |
+| Specifications | ✅ Closed | 2026-12-24 18:13 | 2026-12-25 00:22 | 47 min | — |
 | [v0.1 — Service](#v01--service) | 🔲 Planned | — | — | — | — |
 | [v0.2 — Library and editor](#v02--library-and-editor) | 🔲 Planned | — | — | — | — |
 | [v0.3 — Comments and proposals](#v03--comments-and-proposals) | 🔲 Planned | — | — | — | — |

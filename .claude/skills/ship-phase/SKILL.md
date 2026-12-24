@@ -1,188 +1,93 @@
 ---
 name: ship-phase
-description: Full GitHub-backed delivery pipeline over ROADMAP phases. Takes one selector or a comma-separated LIST of phases/versions/ranges (e.g. v0.4, v0, v0.1-v0.3). The list names TARGETS - missing earlier phases are added automatically, the set is de-duplicated, sorted into roadmap order, and already-released phases are skipped. Per phase - generate-issues (with reconcile), upload-issues, execute-issues, review-and-fix-issues, release-version A.B.0. At the END of the run a HARDEN sweep runs BY DEFAULT (opt out with --no-harden). Gated; stops on failure; pauses for owner-run steps.
+description: Deliver one ROADMAP phase from plan to release - a short plan the owner approves, code with tests, a try in the browser, an independent review, the owner's checks, the release. Resumes a phase that was interrupted.
+argument-hint: "[vA.B]"
 ---
 
-# Skill: Ship Phase — the full delivery pipeline
+# Ship a phase
 
-Drive the whole loop over the ROADMAP's phases. **Each phase is released before the next one is
-generated**, so the next phase's issues are reconciled against the real, post-fix implementation. The
-hardening sweep of deferred findings runs **by default once at the end of the run**; pass `--no-harden` to
-skip it.
+`/ship-phase v0.2` delivers phase v0.2 of [ROADMAP.md](../../../specification/ROADMAP.md). Without an argument, take the
+first phase that is not closed. One run delivers one phase, because every phase ends with checks that only the owner can
+make. If an earlier phase is not released, say so and stop: each phase is built on the previous ones.
 
-**The loop:**
+Starting this skill is the owner's consent to commits and pushes, and to the release once the owner has confirmed the
+manual checks. `CLAUDE.md` holds the rules for code, tests, contracts and commits; they are not repeated here.
 
-```
-PLAN = selectors → phases → de-duplicated → + missing earlier phases → sorted into roadmap order
-       → minus already-released (tag vA.B.0 exists)
+## The phase file
 
-for each PHASE vA.B in PLAN (in order):
-    0. RECONCILE  — ground vA.B in the real implementation + all prior fixes (inside generate-issues)
-    1. generate-issues vA.B
-    2. upload-issues @specification/roadmap/implementation/vA.B-issues.md
-    3. execute-issues vA.B::phase   (implement → gates → owner checks → commit → push → close)
-    4. review-and-fix-issues vA.B   (review → ranked doc → fix-now fixes → same doc)
-    5. release-version A.B.0        ← RELEASE PER PHASE (tag vA.B.0)
-    → REPORT the phase to chat
-→ END OF RUN: HARDEN (harden-findings <plan scope> --release) — BY DEFAULT, skipped with --no-harden
-→ overall summary to chat
-```
+Everything written down about a phase, apart from the ROADMAP and the commits, is in one file,
+`specification/roadmap/implementation/vA.B.md`:
 
-This skill is a **thin orchestrator**. It sequences the sub-skills, adds the gating and the end-of-run
-hardening, and releases per phase; each sub-skill keeps its own discipline.
+```markdown
+# v0.2 — Library and editor
 
-> **This pipeline releases.** Invoking `/ship-phase` is the explicit opt-in to the automated per-phase
-> releases (real tags and pushes) **and** to the HARDEN sweep. `/release-version`'s own rules still hold:
-> it never downgrades and it confirms the changelog. To build without releasing, use the individual skills.
+## Plan
+1. {what this step delivers} — D0.2.1, D0.2.4
+2. …
 
-## Usage
+## Decisions
+- 2027-01-10: {the owner's answer to a question, and what it changes}
 
-```
-/ship-phase <selector>[,<selector>…] [--no-harden]
+## Review
+{written by /review-phase}
 ```
 
-A **selector** is a phase (`v0.4`, or a bare `0.4`), a version (`v0` = all its phases), or a range
-(`v0.1-v0.3`). Pass one, or a comma-separated list of any mix; whitespace around commas is ignored.
+It exists so that a new session can continue the phase. The state of the work is in the ticked DoD items and in
+`git log`, so the file does not repeat it. When the phase file already exists, continue from the first step that has no
+commit.
 
-- `/ship-phase v0.2`: ship phase v0.2, plus any earlier phases that aren't released yet.
-- `/ship-phase v0.1-v0.3`: ship v0.1, v0.2 and v0.3, then HARDEN, then a summary.
-- `/ship-phase v0.3,v0.2 --no-harden`: ships v0.2 → v0.3 (reordered), with no HARDEN sweep.
+## 1. Plan, and wait for the owner
 
-> **The list is a target, not the whole plan.** The roadmap is cumulative: Tiro in v0.4 needs the MCP server of v0.3,
-> and v0.3 cannot be built without the versions of v0.2. So missing earlier phases are **added automatically**, and
-> anything already released is skipped. On a repo released through `v0.3.0`, `/ship-phase v0.4` does exactly one
-> phase's work.
+Read the phase with its linked specification sections, the earlier phase files, and the code the phase builds on. Where
+the code and the specification disagree, find out which one is wrong: correct an outdated specification in the step that
+touches it, and treat a broken contract as a fault.
 
-## Instructions
+Write the plan: usually 3 to 6 steps. A step is one commit that leaves every gate green and names the DoD items it
+completes; together the steps cover every DoD item of the phase. In v0.1 the first step is the test setup, GitHub Actions
+and `tools/check_criteria.py`.
 
-### Step 0: Scope, baseline and the plan
+Show the plan with:
 
-1. **Parse the selector list.** Split on commas and trim. Each element is a phase (`vA.B`), a version
-   (`vA`), or a range. Record whether `--no-harden` was passed.
-2. **Resolve against the ROADMAP.** The phase universe is the `### vA.B` headings of
-   [specification/ROADMAP.md](../../../specification/ROADMAP.md), grouped under their `## vA` version
-   headings, **in file order**. A version selector expands to all its phases; a range to every phase it
-   spans.
-3. **Reject nothing silently.** If an element doesn't resolve to a real ROADMAP phase or version (a typo,
-   `v9`, a reversed range `v0.4-v0.2`), name it and ask. Never drop it and ship the rest.
-4. **Expand, de-duplicate and fill.** Resolve the elements to a set of phases. Then add **every earlier
-   roadmap phase** before the latest one that isn't already in the set. These are requirements, not scope
-   creep: report them at confirmation but don't ask permission.
-5. **Sort into roadmap order.** The set is never a running order: `/ship-phase v0.3,v0.2` ships v0.2 first. If
-   the order differs from what was typed, say so.
-6. **Skip released phases** (tag `vA.B.0` exists). A phase that is partly done (issues file or GitHub
-   issues exist, but no tag) resumes from its remaining steps. The sub-skills are idempotent: generate asks
-   before overwriting, upload skips existing issues, execute skips closed ones, release refuses a downgrade.
-7. **Preconditions:**
-   - `gh` is authenticated and the repo has a GitHub remote. If either is missing, stop and offer
-     `gh repo create` (run by the user) or the offline `/ship-solution`.
-   - The tree is clean.
-   - The gates of `CLAUDE.md` §Gates are green. Never start on a red suite. Before v0.1 there are none; its first
-     issue creates them.
-8. **Flag the owner's work up front.** Some phases carry owner steps (v0.1: the server and the reverse
-   proxy; v0.4: the token from `claude setup-token`; v0.6: the phone and the Mac), every DoD has **Manual (owner)**
-   checks, and the **Live** checks of v0.4 and v0.5 use the owner's Claude subscription. Tell the user at confirmation
-   that the run **will pause** for them.
-9. **v0.7 is the owner's trial** and lasts at least two weeks. If it is in the plan, the run generates its issues and
-   **stops there**; it continues when the owner says the trial has ended.
-10. **Confirm the plan once.** Show:
-    - the ordered phase list, grouped by version;
-    - the filled-in phases, any reordering and the skips;
-    - whether HARDEN runs;
-    - the expected owner pauses.
+1. the questions whose answers change what is built, each with your recommendation;
+2. what the phase needs from the owner and when ("Needed from the owner" in the ROADMAP);
+3. the **Live** checks, which use the owner's Claude subscription.
 
-    Then run. Don't re-confirm before each sub-step; pause only for the blockers in the rules below.
+Wait for the owner's approval. Then set the phase to 🟡 In progress in the ROADMAP, with the time this skill was started,
+and commit the phase file with it (`vA.B: plan`).
 
-**Worked example:** `/ship-phase v0.4,v0.2` on a repo where v0.1 is released (`v0.1.0` tagged).
+## 2. Build
 
-```
-selectors : v0.4 · v0.2
-expanded  : v0.4 | v0.2
-filled    : v0.3                     ← needed by v0.4
-skipped   : v0.1                     ← already released
-ordered   : v0.2 → v0.3 → v0.4       (v0.4 was listed first; roadmap order is required)
+Do the steps in order, one commit each: `vA.B: <what changed>`, with the DoD items in the body. Tick a DoD item in the
+same commit as the code and the test that satisfy it. Push after every commit.
 
-PLAN: v0.2, v0.3, v0.4 → HARDEN v0.2-v0.4 → summary
-Owner pauses: the token for v0.4, each phase's Manual (owner) DoD
-```
+Work in this session. Start other agents only when two steps are large, independent and touch different files; then run
+the gates on the merged result before the push.
 
-### Step 1: For each phase, the five steps, gated
+If a step shows that the plan is wrong, change the plan in the phase file and tell the owner. Ask first only when the
+change affects the phase's scope, a contract or a decision in the ROADMAP.
 
-Run the phases **strictly in sequence**: phase N+1 starts only after phase N is **released**. Invoke each
-sub-skill through the **Skill tool** and follow its instructions fully.
+## 3. Try it in the browser
 
-0. **RECONCILE.** This happens inside `generate-issues` (its Step 0.5). It reads the real code, the
-   earlier execution reports and the earlier code-review docs ("Fixes applied", "Architecture impact").
-   Where fixes moved the code away from ARCHITECTURE.md, the code is ground truth.
-1. **`generate-issues vA.B`** writes `specification/roadmap/implementation/vA.B-issues.md`.
-2. **`upload-issues @specification/roadmap/implementation/vA.B-issues.md`** creates the GitHub issues, labels and
-   dependency comments, and `vA.B-github-report.md`, and commits them.
-3. **`execute-issues vA.B::phase`** implements the issues one per commit, runs the gates, gets the owner's
-   manual checks, pushes, closes the issues, and writes `vA.B-execution-report.md`.
-4. **`review-and-fix-issues vA.B`** writes the ranked review doc, fixes only the FIX NOW items (with
-   regression tests) and records them in that same doc.
-5. **`release-version A.B.0`** bumps the version, tags `vA.B.0` and pushes.
+Automated tests miss what only shows in real use. Start the application with documents from `samples/`, open it in a
+browser and go through the phase's use cases from [UX.md](../../../specification/features/UX.md), at computer and at phone
+width. Look at the screens, not only at the result of each action. A fault found here gets a test that fails because of
+it, then the correction.
 
-**Gate the hand-offs:**
+If the phase has **Live** checks, run their command now and write the date and the result next to the DoD item.
 
-- upload only after generate wrote the file;
-- execute only after the issues exist;
-- review only after execute finished with every issue closed (none failed or `awaiting owner`);
-- release only after the review's fix-now items are committed, the gates and CI are green, and every DoD item of the
-  phase is ticked (the manual ones confirmed by the owner);
-- start the next phase only after this one is released.
+## 4. Review
 
-**Every phase boundary ends pushed and clean.** Before the next phase, check that `git status` is clean and
-there are no unpushed commits, and `git push` if there are. This skill **stops on failure by design**, so a
-stop must never leave a phase's work on one machine only.
+Run `/review-phase vA.B`. It corrects the HIGH and MEDIUM findings and records the LOW ones.
 
-### Step 2: REPORT each phase to chat
+## 5. The owner's checks
 
-After each release, report:
+List the phase's **Manual (owner)** items as numbered steps the owner can follow, with the address to open and what
+should happen. Check yourself first what can be checked by reading, such as `/health` of the deployed service. Wait for
+the answer. Tick an item only after the owner confirms it. Do nothing on the owner's server unless the owner asks.
 
-- the `CLIO-###` range → GitHub numbers;
-- the execution commit range and the gate status;
-- the Live results and the manual checks the owner confirmed;
-- Claude's working time on the phase, from the ROADMAP;
-- the review findings (fixed now / deferred, with homes);
-- any "Architecture impact" notes;
-- the release tag.
+v0.7 is the owner's trial and lasts at least two weeks. Prepare it, stop, and continue when the owner says it has ended.
 
-Then continue with the next phase.
+## 6. Release
 
-### Step 3: END OF RUN — HARDEN (default; `--no-harden` skips it)
-
-Once the last phase in the plan is released, invoke **`harden-findings <first>-<last> --release`** through
-the Skill tool, with the run's phase range.
-
-- **What it does:** fixes every still-unfixed 🔴 HIGH / 🟠 MEDIUM finding from the run's review docs, each
-  with a regression test, updates the docs in place, and ships a patch release on the latest phase (e.g.
-  `v0.4.1`).
-- **Held findings:** its escape hatch applies, so a fix that can't land cleanly is held with a reason, not
-  forced.
-- **With `--no-harden`:** skip it, and list the outstanding HIGH/MEDIUM findings and their homes in the
-  summary.
-
-Then give a short **overall summary**: phases shipped, phases skipped as already released, the HARDEN
-outcome, anything that stopped early and what remains, and what's next.
-
-## Important Rules
-
-- **Release per phase (`A.B.0`)**, after it is built, reviewed, fix-now-fixed and owner-verified. Never
-  batch phases into one release; never release mid-phase.
-- **Next phase only after the previous one is released.** This strict order is what makes reconciliation
-  meaningful.
-- **HARDEN runs once at the end of the run, by default.** Invoking the skill is the consent; `--no-harden`
-  is the opt-out.
-- **Every phase boundary ends pushed and clean.**
-- **Stop on failure; don't paper over it.** A failed sub-skill or a red gate halts the run. Report what
-  completed and what remains. Never release a phase whose gates aren't green.
-- **Pause for the owner.** Owner-run steps and manual DoD checks are confirmed by the owner, never assumed.
-  Don't act on the server unless asked.
-- **Pause for real decisions:** an id or tag collision, an overwrite-or-append prompt, a held HARDEN
-  finding, a failure. Routine confirmations run straight through.
-- **Delegate, never duplicate.** This skill sequences `generate-issues`, `upload-issues`, `execute-issues`,
-  `review-and-fix-issues`, `release-version` and `harden-findings`, and adds gating; it has no logic of its
-  own.
-- **The plan is roadmap-ordered and dependency-complete, always.** De-duplicate, fill the earlier phases,
-  sort into ROADMAP file order, then drop the released ones. Report the fill, the reordering and the skips.
+Run `/release-version A.B.0`, then tell the owner what the phase delivers, which LOW findings are recorded, how long
+Claude worked on it, and what the next phase needs from them.

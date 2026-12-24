@@ -329,7 +329,7 @@ mac/             pywebview program
 samples/         Markdown documents used by the server and interface tests
 tests/           pytest: unit/, contract/, integration/
 tools/           development scripts
-docs/            instructions for the owner: deployment, backups, Mac app
+docs/            deployment, backups, the Mac app, the development pipeline
 specification/   MISSION, ARCHITECTURE, ROADMAP, features/, roadmap/implementation/
 .github/         workflows/ci.yml, which runs the gates
 .claude/skills/  the development pipeline
