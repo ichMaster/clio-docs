@@ -169,7 +169,7 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 | `422` | The request is malformed |
 | `429` | Too many sign-in attempts from this address |
 
-The body of every error has a `code`, for example `proposal_out_of_date`, and no text for the user. The interface shows the message in the chosen language (A11).
+The body of every error has a `code`, for example `proposal_out_of_date`, and no text for the user. The interface shows its own message for each code.
 
 ## MCP
 

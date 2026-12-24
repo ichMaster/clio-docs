@@ -23,11 +23,11 @@ Other specifications: [Concept](concept/Clio%20Docs%20Concept.md) (the decisions
 | Pending proposals | All proposals waiting for a decision, across the library. |
 | History | The list of versions with author and time, comparison of two versions, rollback. |
 | Chat | One conversation with Tiro for the whole library. A side panel on a computer, a full page on a phone. |
-| Settings | Language, tokens for external agents, the state of the connection to Claude, signed-in devices, export of the library. |
+| Settings | Tokens for external agents, the state of the connection to Claude, signed-in devices, export of the library. |
 
-## Languages
+## Language
 
-The interface is in Ukrainian and English, Ukrainian by default (A11). The user switches the language on the sign-in page or in Settings; the choice is stored on each device. The language of the interface does not affect documents or Tiro: Tiro replies in the language of the comment (A12). This file gives interface texts in English.
+The interface is in English only (A11). Documents and comments can be in any language, and Tiro replies in the language of the comment (A12).
 
 ## Use cases
 
@@ -164,6 +164,5 @@ A proposal is pending, accepted or rejected. Closing a comment rejects its pendi
 - The user can always tell who wrote a text: the user, Tiro or a named external agent.
 - Additions and deletions in a diff differ by more than colour: deleted text is struck through and added text is underlined.
 - Every error message says what happened, whether text was lost, and what to do next.
-- Layouts leave room for Ukrainian texts, which are often longer than English ones.
 - Actions on a phone need no hover, and buttons are at least 44 × 44 points.
 - The Mac app shows the same interface as the browser and adds no features of its own.

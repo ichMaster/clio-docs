@@ -232,7 +232,7 @@ One TypeScript application serves all three clients, with a responsive layout fo
 
 **Diff view.** Changes are shown in formatted text, with a switch to Markdown (A14). Milkdown has a `diff` plugin made for reviewing changes. It has not been tested here; M2 begins with a trial of it on documents with tables and lists. If it is not suitable, the diff library renders the formatted blocks.
 
-**Languages.** The interface is in Ukrainian and English, Ukrainian by default (A11). All texts are in two files, `web/locales/uk.json` and `web/locales/en.json`, and a test checks that both have the same keys. The server returns codes, not messages, and the interface translates them. Dates and plural forms use the browser's `Intl` functions, because Ukrainian has more plural forms than English.
+**Language.** The interface is in English only (A11). The server returns codes, not messages, and the interface turns them into texts. Dates use the browser's `Intl` functions with the fixed locale `en-GB`, so they stay in English in a browser set to another language.
 
 The Mac app is a small pywebview program that opens the service's address. It must start with `private_mode=False`: the default is private mode, which discards cookies, so the user would have to sign in at every launch.
 
@@ -261,7 +261,7 @@ Once a day the service removes expired items and writes a backup to `CLIO_BACKUP
 ```text
 server/     FastAPI application: REST, MCP, services, models, agent queue
             and server tests
-web/        TypeScript interface, texts in two languages and interface tests
+web/        TypeScript interface and interface tests
 mac/        pywebview program
 samples/    Markdown documents used by the server and interface tests
 tools/      Development scripts

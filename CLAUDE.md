@@ -12,7 +12,7 @@ The repository holds specifications, in English only:
 | --- | --- |
 | `specification/concept/Clio Docs Concept.md` | The author's decisions. If another file contradicts it, the concept is right |
 | `specification/Vision.md` | Problem, principles, what the prototype has to prove |
-| `specification/UX.md` | Screens, languages, use cases UC-1 to UC-12, comment and proposal states |
+| `specification/UX.md` | Screens, use cases UC-1 to UC-12, comment and proposal states |
 | `specification/Architecture.md` | Processes, data model, mechanisms, deployment |
 | `specification/Access.md` | Permissions, authentication, REST endpoints, events, MCP tools |
 | `specification/Roadmap.md` | Progress, tasks and acceptance criteria of milestones M0 to M6, working assumptions A1 to A14 |
@@ -58,7 +58,7 @@ Facts that are easy to get wrong:
 - `mcp` 2.x uses `MCPServer`; examples for 1.x do not apply. FastAPI dependencies do not protect the mounted `/mcp`, and the host application must run `mcp.session_manager.run()` in its lifespan.
 - Milkdown writes back the whole document and changes text the user did not touch: table padding, `[[document]]` links, front matter. The editor must keep the source text of unchanged blocks; see "Markdown in the editor" in `specification/Architecture.md`.
 - The editor and the server must number Markdown blocks in the same way, because comments and proposals refer to blocks by number.
-- The interface is in Ukrainian (default) and English. The server returns codes, never texts for the user.
+- The interface is in English only; documents and comments can be in any language. The server returns codes, never texts for the user.
 - `ANTHROPIC_API_KEY` takes precedence over the subscription token `CLAUDE_CODE_OAUTH_TOKEN`; do not set it. Do not build a Claude sign-in into the web interface.
 
 ## Out of prototype scope

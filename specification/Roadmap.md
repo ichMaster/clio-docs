@@ -27,7 +27,7 @@ The order gets the main cycle of comment, proposal, acceptance and version worki
 | Milestone | Result | Assumptions it relies on |
 | --- | --- | --- |
 | M0. Service | A deployed, empty application with sign-in | A7, A11 |
-| M1. Library and editor | Documents can be brought in, written, saved and restored | A1, A9, A11, A13 |
+| M1. Library and editor | Documents can be brought in, written, saved and restored | A1, A9, A13 |
 | M2. Comments and proposals | The main cycle works with an external agent | A2, A3, A4, A5, A8, A14 |
 | M3. Tiro answers comments | The main cycle works without an external agent | A6, A12 |
 | M4. Chat | Edits can be requested in a conversation | – |
@@ -63,7 +63,7 @@ The concept is worked out in enough detail to start building.
 
 A deployed, empty application with sign-in.
 
-**Specification:** UX: [Languages](UX.md#languages), [UC-1](UX.md#uc-1-sign-in); Architecture: [Technology](Architecture.md#technology), [Deployment](Architecture.md#deployment), [Planned repository layout](Architecture.md#planned-repository-layout); Access: [User session](Access.md#user-session), [Web pages](Access.md#web-pages), [Session](Access.md#session), [Errors](Access.md#errors), [Other protection](Access.md#other-protection).
+**Specification:** UX: [Language](UX.md#language), [UC-1](UX.md#uc-1-sign-in); Architecture: [Technology](Architecture.md#technology), [Deployment](Architecture.md#deployment), [Planned repository layout](Architecture.md#planned-repository-layout); Access: [User session](Access.md#user-session), [Web pages](Access.md#web-pages), [Session](Access.md#session), [Errors](Access.md#errors), [Other protection](Access.md#other-protection).
 
 **Needed from the author:** the address of the service, access to the server or a person who runs the container there, and the name of the reverse proxy in use.
 
@@ -75,8 +75,7 @@ A deployed, empty application with sign-in.
 - [ ] Build sign-in, the delay after wrong passwords, and sign-out on this device, another device or all devices.
 - [ ] Add a command that creates the password hash.
 - [ ] Add the `Origin` check, the `Content-Security-Policy` header and error codes, and switch off `/docs`, `/redoc` and `/openapi.json` in production.
-- [ ] Build the sign-in page, an empty library page, and Settings with language and signed-in devices.
-- [ ] Add the Ukrainian and English text files and the language switch.
+- [ ] Build the sign-in page, an empty library page, and Settings with signed-in devices.
 - [ ] Prepare the Docker image, an example configuration and deployment instructions.
 - [ ] Deploy behind the reverse proxy.
 
@@ -87,7 +86,7 @@ A deployed, empty application with sign-in.
 - [ ] M0.3 The right password opens the library. After five wrong passwords, the next attempt from the same address gets `429`, while another address can still sign in.
 - [ ] M0.4 The session survives a container restart. A device signed out from another one has to enter the password again.
 - [ ] M0.5 A request that changes data gets `403` when its `Origin` header is missing or belongs to another site.
-- [ ] M0.6 The first visit is in Ukrainian. After switching to English, the choice remains after a reload. Both text files have the same keys.
+- [ ] M0.6 All interface texts and dates are in English, also in a browser set to Ukrainian.
 - [ ] M0.7 All commands in `CLAUDE.md` succeed on a fresh copy of the repository.
 - [ ] M0.8 **Author:** the deployed service opens over HTTPS on a computer and on a phone and accepts the password.
 
@@ -225,13 +224,13 @@ The cycle works on all three clients.
 - [ ] Build the one-column diff with Accept and Reject at the bottom of the screen.
 - [ ] Show the number of pending proposals.
 - [ ] Build the Mac app on pywebview, which keeps the user signed in, and describe how to install it.
-- [ ] Check all screens in both languages.
+- [ ] Check all screens for text that is cut off.
 
 **Acceptance criteria**
 
 - [ ] M5.1 On a screen 360 pixels wide no page scrolls sideways; only wide tables and code scroll inside their own area.
 - [ ] M5.2 All buttons are at least 44 × 44 points, and no action needs hovering.
-- [ ] M5.3 No text is cut off in Ukrainian or English on a phone or a computer.
+- [ ] M5.3 No text is cut off on a phone or a computer.
 - [ ] M5.4 The number of pending proposals changes without a reload.
 - [ ] M5.5 The Mac app opens without asking for the password after it was closed and after the Mac was restarted.
 - [ ] M5.6 **Author:** use cases UC-5, UC-7 and UC-10 from [UX](UX.md) are completed on the author's phone.
@@ -290,7 +289,7 @@ The concept does not specify the points below. The author confirmed all of them 
 | A8 | All agent tokens have the same rights over the whole library | Permissions and roles are outside the prototype | Access |
 | A9 | Deleted items stay in the trash for 30 days. The database is backed up daily, and 14 backups are kept | Restoring a whole backup to recover one document would undo all newer work | UX, Architecture, Access |
 | A10 | The trial lasts at least two weeks and is judged by the five statements in Vision | The concept says what to prove but not how to judge it | Vision, Roadmap |
-| A11 | The interface is in Ukrainian and English, Ukrainian by default | The author's choice | UX, Architecture, Access |
+| A11 | The interface is in English only. Documents and comments can be in any language | The author's choice | UX, Architecture |
 | A12 | Tiro uses `claude-opus-5-6`, replies in the language of the comment, and has limits of 5 minutes for a comment, 10 for a chat message, and 20 turns | Starting values, to be adjusted in M3 | UX, Architecture |
 | A13 | Markdown files can be imported and exported by hand | The trial needs the author's existing documents. This is a one-time copy, not the synchronization that the concept postpones | UX, Access |
 | A14 | Changes are shown in formatted text, with a switch to Markdown | Tables in Markdown are hard to read, especially on a phone | UX, Architecture |
