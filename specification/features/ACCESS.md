@@ -1,8 +1,8 @@
-# Clio Docs: endpoints and access
+# Access — endpoints, permissions and MCP tools
 
-This file lists every address the service answers on, who may call it and how the caller proves who they are. Marks such as (A7) refer to the [working assumptions](Roadmap.md#working-assumptions), which the concept does not specify.
+**Status:** planned; built in v0.1–v0.5, see [Mapping to the roadmap](#mapping-to-the-roadmap).
 
-Other specifications: [Concept](concept/Clio%20Docs%20Concept.md) (the decisions), [Vision](Vision.md) (why the product exists), [UX](UX.md) (screens and use cases), [Architecture](Architecture.md) (processes, data and mechanisms), [Roadmap](Roadmap.md) (phases and assumptions).
+This file lists every address the service answers on, who may call it and how the caller proves who they are. The REST addresses, events and MCP tools are contracts ([ARCHITECTURE.md](../ARCHITECTURE.md#contracts)). Marks such as (A7) refer to the [decisions](../ROADMAP.md#decisions-the-owner-2026-12-24) on points the [concept](clio-docs-concept-en.md) does not specify.
 
 ## Who can do what
 
@@ -211,7 +211,7 @@ A missing or revoked token gets `401` for the whole request. All other cases are
 | `create_proposal` or `reply_to_comment`: the comment is closed | Do not try again |
 | `create_proposal`: the changes leave the text as it was | Send a reply instead, if there is something to say |
 
-A proposal made from an older version of the same document is not an error; it is merged as described in [Architecture](Architecture.md#accepting-a-proposal) (A3).
+A proposal made from an older version of the same document is not an error; it is merged as described in [ARCHITECTURE.md](../ARCHITECTURE.md#accepting-a-proposal) (A3).
 
 ### Mounting `/mcp` in FastAPI
 
@@ -227,3 +227,13 @@ Four points from the MCP SDK documentation are easy to miss:
 - The service is reachable only over HTTPS, through the reverse proxy. The container's port is not published to the internet.
 - A `Content-Security-Policy` header allows scripts and images only from the service itself. Without it, an image address in an agent's text could send data to another server when the document is displayed. Images from other sites are therefore not shown; the editor shows their address instead.
 - Passwords, tokens and document text are not written to logs.
+
+## Mapping to the roadmap
+
+| Phase | What is built |
+| --- | --- |
+| [v0.1](../ROADMAP.md#v01--service) | User session, web pages, Session addresses, errors, other protection |
+| [v0.2](../ROADMAP.md#v02--library-and-editor) | Library, Text and versions |
+| [v0.3](../ROADMAP.md#v03--comments-and-proposals) | Agent tokens, Comments and proposals, Events, MCP with its errors and mounting |
+| [v0.4](../ROADMAP.md#v04--tiro-answers-comments) | Tiro and the Claude subscription, `retry` and `redo`, `agent.status`, the state of the connection to Claude in `GET /api/session` |
+| [v0.5](../ROADMAP.md#v05--chat) | Chat addresses, `chat.delta` and `chat.message` |

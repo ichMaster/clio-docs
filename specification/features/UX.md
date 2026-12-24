@@ -1,8 +1,8 @@
-# Clio Docs: UX and use cases
+# UX — screens and use cases
 
-This file describes what the user sees and does in the prototype. Marks such as (A1) refer to the [working assumptions](Roadmap.md#working-assumptions): behaviour the concept does not specify, chosen here and confirmed by the author.
+**Status:** planned; built in v0.1–v0.6, see [Mapping to the roadmap](#mapping-to-the-roadmap).
 
-Other specifications: [Concept](concept/Clio%20Docs%20Concept.md) (the decisions), [Vision](Vision.md) (why the product exists), [Architecture](Architecture.md) (processes, data and mechanisms), [Access](Access.md) (endpoints and permissions), [Roadmap](Roadmap.md) (phases and assumptions).
+This file describes what the user sees and does in the prototype. Marks such as (A1) refer to the [decisions](../ROADMAP.md#decisions-the-owner-2026-12-24) on points the [concept](clio-docs-concept-en.md) does not specify, confirmed by the owner.
 
 ## Actors
 
@@ -131,7 +131,7 @@ Reading, chat and decisions on proposals are the priority on a phone. Editing te
 ### UC-11. Restore Tiro's access to Claude
 
 1. The authorization expires, is revoked or was never set up. New comments show "Tiro is not connected to Claude".
-2. Settings shows the same state with the steps to authorize again. The user performs them on the server, as described in [Access](Access.md#tiro-and-the-claude-subscription).
+2. Settings shows the same state with the steps to authorize again. The user performs them on the server, as described in [ACCESS.md](ACCESS.md#tiro-and-the-claude-subscription).
 3. The user presses "Try again" on the affected comments.
 
 If the subscription's usage limit is reached, the message says so instead of asking for a new authorization. Writing, versions and external agents work normally in both cases.
@@ -167,3 +167,14 @@ A proposal is pending, accepted or rejected. Closing a comment rejects its pendi
 - Every error message says what happened, whether text was lost, and what to do next.
 - Actions on a phone need no hover, and buttons are at least 44 × 44 points.
 - The Mac app shows the same interface as the browser and adds no features of its own.
+
+## Mapping to the roadmap
+
+| Phase | Use cases |
+| --- | --- |
+| [v0.1](../ROADMAP.md#v01--service) | UC-1 |
+| [v0.2](../ROADMAP.md#v02--library-and-editor) | UC-2, UC-3, UC-8, UC-12 |
+| [v0.3](../ROADMAP.md#v03--comments-and-proposals) | UC-4 to UC-6 with an external agent, UC-9 |
+| [v0.4](../ROADMAP.md#v04--tiro-answers-comments) | UC-4 to UC-6 with Tiro, UC-11 |
+| [v0.5](../ROADMAP.md#v05--chat) | UC-7 |
+| [v0.6](../ROADMAP.md#v06--phone-and-mac-app) | UC-10 |

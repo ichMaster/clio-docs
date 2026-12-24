@@ -2,33 +2,25 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Repository state
+## Current state
 
-No application code exists yet, so there are no build, lint or test commands. Milestone M0 in the roadmap adds them; record them here then.
+This is a **spec-first repository with no application code yet**: no build, no lint, no tests. Phase v0.1 of the roadmap creates them. What exists is the specification, the development pipeline in `.claude/skills/` and `tools/claude_time.py`.
 
-The repository holds specifications, in English only:
+The specification is the source of truth. Read it before writing code:
 
-| File | Contents |
-| --- | --- |
-| `specification/concept/Clio Docs Concept.md` | The author's decisions. If another file contradicts it, the concept is right |
-| `specification/Vision.md` | Problem, principles, what the prototype has to prove |
-| `specification/UX.md` | Screens, use cases UC-1 to UC-12, comment and proposal states |
-| `specification/Architecture.md` | Processes, data model, mechanisms, deployment |
-| `specification/Access.md` | Permissions, authentication, REST endpoints, events, MCP tools |
-| `specification/Roadmap.md` | Progress, tasks and acceptance criteria of milestones M0 to M6, working assumptions A1 to A14 |
+- [specification/MISSION.md](specification/MISSION.md) — the problem, principles, what the prototype has to prove, non-goals, glossary.
+- [specification/ARCHITECTURE.md](specification/ARCHITECTURE.md) — components, mechanisms, contracts, data model, configuration, security, deployment, repository layout, testing and CI.
+- [specification/ROADMAP.md](specification/ROADMAP.md) — version v0 as phases v0.1 to v0.7, each with Goal/Tasks/DoD/Tests; progress; the owner's decisions A1 to A14.
+- [specification/features/UX.md](specification/features/UX.md) — screens, use cases UC-1 to UC-12, comment and proposal states.
+- [specification/features/ACCESS.md](specification/features/ACCESS.md) — permissions, authentication, REST endpoints, events, MCP tools.
+- [specification/features/clio-docs-concept-en.md](specification/features/clio-docs-concept-en.md) — the author's concept. If another file contradicts it, the concept is right, except where ROADMAP.md §Decisions records a later decision.
+- `specification/roadmap/implementation/` — written by the skills: issues, GitHub reports, execution reports and code reviews of each phase.
 
-The working assumptions A1 to A14 settle points the concept leaves open. Treat them as decisions. When one changes, update every file listed in its row.
+The decisions A1 to A14 settle points the concept leaves open. When one changes, update every file listed in its row.
 
-## Tracking progress
+## What the project is
 
-The Progress table in `specification/Roadmap.md` must always be current:
-
-- When work on a milestone begins, set it to In progress with the start date and time. Tick each task when it is finished and each acceptance criterion when it has been checked. Mark the milestone Done only when all criteria are ticked; those marked **Author** are ticked only after the author confirms them.
-- When a milestone ends, run `python3 tools/claude_time.py --since <start> --until <end>` and record the total as Claude's working time. Do it at once, because Claude Code deletes old session logs.
-
-## What is being built
-
-Clio Docs is a self-hosted, single-user document library with a web UI. Everything in it serves one loop:
+Clio Docs is a self-hosted, single-user document library with a web interface. Everything in it serves one loop:
 
 1. The user leaves a comment on a paragraph, phrased as a prompt for an agent.
 2. An agent reads the document and the comment and returns a proposed edit.
@@ -37,30 +29,76 @@ Clio Docs is a self-hosted, single-user document library with a web UI. Everythi
 
 It is a separate product from Stoa: its own service and its own database, with no dependency on the Stoa agent portal.
 
-## Decided constraints
+## Design contracts that must not drift
 
-These were settled in the concept; implementation should follow them rather than work around them.
+These were settled in the concept and the owner's decisions; follow them rather than work around them. The testable seams are in ARCHITECTURE.md §Contracts.
 
 - **Markdown is the only stored document format.** The editor (Milkdown) renders and edits Markdown; do not persist a separate rich-text or JSON document model.
-- **Agents never write documents directly.** Every agent change is a Proposal (pending, accepted, rejected) shown as a diff. Only user acceptance turns it into a Version.
+- **Agents never write documents directly.** Every agent change is a proposal (pending, accepted, rejected) shown as a diff. Only the user's acceptance turns it into a version.
 - **One MCP interface for every agent.** The built-in agent Tiro is the first client of the same token-authenticated MCP interface that external agents use (read documents, leave comments, create proposals). Do not give Tiro a separate internal path.
 - **Versions are full Markdown snapshots**, not deltas. Every user save and every accepted proposal creates one, recording the author (user or agent), the time and the originating proposal. Versions can be compared and rolled back.
 - **Comment anchoring rules.** A comment attaches to a paragraph and is open or closed, with replies. If the paragraph is deleted, the comment closes automatically. If the paragraph is split, the comment stays on the first part.
 - **Tiro reacts to every new comment on its own.** A new comment enqueues a job on an in-process background queue; the resulting proposal reaches the browser over SSE without a reload. Tiro also has one library-wide chat in a side panel; edits requested there arrive as proposals too. Tiro runs on the user's Claude subscription, which the user authorizes manually.
-
-## Planned architecture
-
-One FastAPI process (one uvicorn worker) hosts the REST API, SSE, the MCP server and the agent queue; the Claude Agent SDK starts Tiro as a `claude` subprocess that connects back to `/mcp` over HTTP. Storage is one SQLite file. One TypeScript interface with Milkdown serves the browser, phones and the pywebview Mac app. Details are in `specification/Architecture.md`.
+- **The interface is in English only;** documents and comments can be in any language. The server returns codes, never texts for the user.
 
 Facts that are easy to get wrong:
 
 - REST handlers and MCP tools must call the same service functions, so each rule exists once.
 - `mcp` 2.x uses `MCPServer`; examples for 1.x do not apply. FastAPI dependencies do not protect the mounted `/mcp`, and the host application must run `mcp.session_manager.run()` in its lifespan.
-- Milkdown writes back the whole document and changes text the user did not touch: table padding, `[[document]]` links, front matter. The editor must keep the source text of unchanged blocks; see "Markdown in the editor" in `specification/Architecture.md`.
+- Milkdown writes back the whole document and changes text the user did not touch: table padding, `[[document]]` links, front matter. The editor must keep the source text of unchanged blocks; see "Markdown in the editor" in ARCHITECTURE.md.
 - The editor and the server must number Markdown blocks in the same way, because comments and proposals refer to blocks by number.
-- The interface is in English only; documents and comments can be in any language. The server returns codes, never texts for the user.
 - `ANTHROPIC_API_KEY` takes precedence over the subscription token `CLAUDE_CODE_OAUTH_TOKEN`; do not set it. Do not build a Claude sign-in into the web interface.
 
-## Out of prototype scope
+**Out of prototype scope.** Do not build these unless asked: the semantic tree and link graph (`[[document]]` links may already appear in document text), real-time collaborative editing, permissions and roles, attachments and images, full-text or semantic search, and import/sync connectors. The planned sync design, for later: one-way periodic sync from sources such as Notion, git repositories and local files; incoming changes become new versions; when both sides changed, the sync reports a merge conflict and the user merges by hand, and neither side is overwritten.
 
-Do not build these unless asked: the semantic tree and link graph (`[[document]]` links may already appear in document text), real-time collaborative editing, permissions and roles, attachments and images, full-text or semantic search, and import/sync connectors. The planned sync design, for later: one-way periodic sync from sources such as Notion, git repositories and local files; incoming changes become new versions; when both sides changed, the sync reports a merge conflict and the user merges by hand, and neither side is overwritten.
+## Intended stack and layout (not yet created)
+
+One FastAPI process (one uvicorn worker) hosts the REST API, SSE, the MCP server and the agent queue; the Claude Agent SDK starts Tiro as a `claude` subprocess that connects back to `/mcp` over HTTP. Storage is one SQLite file. One TypeScript interface with Milkdown serves the browser, phones and the pywebview Mac app. The folders are listed in ARCHITECTURE.md §Stack and repository layout.
+
+## Gates
+
+The skills refer to this section. A commit with code needs every gate that exists to be green. Phase v0.1 creates the gates and records the exact commands here, including how to run a single test; until then a gate without a command is `n/a`.
+
+| Gate | Command |
+| --- | --- |
+| Formatting and lint, server and interface | recorded in v0.1 |
+| TypeScript type check | recorded in v0.1 |
+| Server tests (pytest: `tests/unit`, `tests/contract`, `tests/integration`) | recorded in v0.1 |
+| Interface tests (Vitest: `web/tests`) | recorded in v0.1 |
+| Browser tests (Playwright: `web/e2e`) | recorded in v0.1 |
+| Ticked DoD items have tests | `python3 tools/check_criteria.py` (written in v0.1) |
+
+CI (`.github/workflows/ci.yml`) runs the same gates on every push, builds the Docker image and requests `/health`. The gates never call Claude and need no network or secret. The **Live** checks have a separate command, recorded here in v0.4; it uses the owner's Claude subscription.
+
+## How to work in this repo
+
+- **Build by phase.** Implement only the current phase's tasks and meet its DoD. Do not pull later phases forward.
+- **Tests ship with the code.** Write automated tests during development, not after it. Every change in behaviour comes with tests in the same commit; do not report a task as finished while a test fails or is missing. Details are in ARCHITECTURE.md §Testing and CI.
+- **DoD ids in test names.** `D0.3.3` is `d0_3_3` in a pytest function name and `D0.3.3` in a Vitest or Playwright title. Tick an item without a mark only when such a test passes; a check by hand is not enough. Tick **Live** after its command has run, with the date and the result; tick **Manual (owner)** only after the owner confirms it.
+- **Faults and tests.** Correct a fault by first writing a test that fails because of it. Do not delete, skip or weaken a test to make a run pass. Change a test only when the specification changes.
+- **Automated tests never call Claude.** The test agent takes its place.
+- **Contracts and specifications change with the code.** A change to a contract updates ARCHITECTURE.md (and ACCESS.md or UX.md) and its contract test in the same commit.
+- **Versioning `A.B.C`.** Roadmap phase `vA.B` → version `A.B.0`; `C` is a fix after the phase's release. Never change the version, `RELEASE.txt` or tags without the owner's explicit confirmation; starting `/ship-phase` or `/ship-solution` is that confirmation for its run.
+- **ROADMAP status.** The **Status:** lines, the status table and the "Progress by phase" table are always current: 🟡 with the start date and time when a phase's issues are generated, ✅ when its `A.B.0` tag is cut. When a phase ends, record Claude's working time at once with `python3 tools/claude_time.py --since <start> --until <end>`, because Claude Code deletes old session logs.
+- **Issue ids** are `CLIO-###`, numbered through all phases and never reused.
+- **Commits.** One issue is one commit: `CLIO-###: <title>`. Everything in the repository is in English.
+- **The repository is public.** No secrets, no personal documents in `samples/` or tests, no private addresses in issues or reports.
+
+## Workflow skills
+
+In `.claude/skills/`, adapted from the Lumi project. They pass files in `specification/roadmap/implementation/` to each other.
+
+| Skill | What it does |
+| --- | --- |
+| `/generate-issues <vA.B>` | Splits one phase into dependency-ordered issues, `vA.B-issues.md`, checked against the real code |
+| `/reconcile-issues <vA.B>` | Checks an existing issues file against the real code and corrects it in place; implements nothing |
+| `/upload-issues <file>` | Creates the GitHub issues with labels and dependencies; writes `vA.B-github-report.md` |
+| `/execute-issues <vA.B::phase>` | Implements the GitHub issues: code with tests, gates, one commit per issue, push, close; writes `vA.B-execution-report.md` |
+| `/execute-issues-file <vA.B>` | The same from the local issues file, without GitHub issues |
+| `/review-and-fix-issues [target]` | Reviews a phase, an area or the branch, fixes the "fix now" findings with regression tests; writes `<scope>-code-review.md`. Never releases |
+| `/harden-findings` | Fixes the HIGH and MEDIUM findings that the reviews left open; can cut a patch release |
+| `/release-version <A.B.C>` | Checks that the phase is finished, updates `VERSION`, `RELEASE.txt` and the ROADMAP, commits, tags and pushes |
+| `/ship-phase <selector>` | The whole loop for each phase: generate, upload, execute, review and fix, release; the hardening sweep at the end |
+| `/ship-solution [selector]` | The same loop from existing issues files, without GitHub issues |
+
+All of them except `/generate-issues` commit and push on their own. Start them only when the owner asks.
