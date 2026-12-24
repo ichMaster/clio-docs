@@ -2,6 +2,8 @@
 
 This file describes how the prototype is built: processes, data, and the mechanisms behind comments, proposals and versions. Endpoints and authentication are in [Access](Access.md). Marks such as (A1) refer to the [working assumptions](Roadmap.md#working-assumptions), which the concept does not specify.
 
+Other specifications: [Concept](concept/Clio%20Docs%20Concept.md) (the decisions), [Vision](Vision.md) (why the product exists), [UX](UX.md) (screens and use cases), [Access](Access.md) (endpoints and permissions), [Roadmap](Roadmap.md) (phases and assumptions).
+
 ## Overview
 
 One FastAPI process serves the web interface, the REST API, the event stream and the MCP server, and runs the queue that starts Tiro. All data is in one SQLite file.

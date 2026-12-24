@@ -2,6 +2,8 @@
 
 This file lists every address the service answers on, who may call it and how the caller proves who they are. Marks such as (A7) refer to the [working assumptions](Roadmap.md#working-assumptions), which the concept does not specify.
 
+Other specifications: [Concept](concept/Clio%20Docs%20Concept.md) (the decisions), [Vision](Vision.md) (why the product exists), [UX](UX.md) (screens and use cases), [Architecture](Architecture.md) (processes, data and mechanisms), [Roadmap](Roadmap.md) (phases and assumptions).
+
 ## Who can do what
 
 | Action | User | Tiro | External agent | Not signed in |

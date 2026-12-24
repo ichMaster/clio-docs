@@ -2,7 +2,9 @@
 
 Clio Docs is a personal document library where the author improves a text by leaving a comment on a paragraph and getting an edit back from an AI agent. The author sees every edit as a diff and decides whether it goes into the document.
 
-This file says why the product exists and what it must achieve. The decisions behind it are in the [concept](concept/Clio%20Docs%20Concept.md). The other specifications are [UX](UX.md), [Architecture](Architecture.md), [Access](Access.md) and [Roadmap](Roadmap.md).
+This file says why the product exists and what it must achieve.
+
+Other specifications: [Concept](concept/Clio%20Docs%20Concept.md) (the decisions), [UX](UX.md) (screens and use cases), [Architecture](Architecture.md) (processes, data and mechanisms), [Access](Access.md) (endpoints and permissions), [Roadmap](Roadmap.md) (phases and assumptions).
 
 ## Problem
 

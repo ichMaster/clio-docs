@@ -15,7 +15,7 @@ The repository holds specifications, in English only:
 | `specification/UX.md` | Screens, languages, use cases UC-1 to UC-12, comment and proposal states |
 | `specification/Architecture.md` | Processes, data model, mechanisms, deployment |
 | `specification/Access.md` | Permissions, authentication, REST endpoints, events, MCP tools |
-| `specification/Roadmap.md` | Progress, milestones M0 to M6 and the working assumptions A1 to A14 |
+| `specification/Roadmap.md` | Progress, tasks and acceptance criteria of milestones M0 to M6, working assumptions A1 to A14 |
 
 The working assumptions A1 to A14 settle points the concept leaves open. Treat them as decisions. When one changes, update every file listed in its row.
 
@@ -23,7 +23,7 @@ The working assumptions A1 to A14 settle points the concept leaves open. Treat t
 
 The Progress table in `specification/Roadmap.md` must always be current:
 
-- When work on a milestone begins, set it to In progress with the start date and time. Mark it Done only after checking every point of its "Done when"; the author decides this for M6.
+- When work on a milestone begins, set it to In progress with the start date and time. Tick each task when it is finished and each acceptance criterion when it has been checked. Mark the milestone Done only when all criteria are ticked; those marked **Author** are ticked only after the author confirms them.
 - When a milestone ends, run `python3 tools/claude_time.py --since <start> --until <end>` and record the total as Claude's working time. Do it at once, because Claude Code deletes old session logs.
 
 ## What is being built

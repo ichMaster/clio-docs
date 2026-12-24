@@ -2,6 +2,8 @@
 
 This file describes what the user sees and does in the prototype. Marks such as (A1) refer to the [working assumptions](Roadmap.md#working-assumptions): behaviour the concept does not specify, chosen here and confirmed by the author.
 
+Other specifications: [Concept](concept/Clio%20Docs%20Concept.md) (the decisions), [Vision](Vision.md) (why the product exists), [Architecture](Architecture.md) (processes, data and mechanisms), [Access](Access.md) (endpoints and permissions), [Roadmap](Roadmap.md) (phases and assumptions).
+
 ## Actors
 
 | Actor | What they do |
