@@ -30,10 +30,10 @@ The folder tree, version history and chat exist to support these four steps. A f
 | Principle | Consequence |
 | --- | --- |
 | The author decides | No agent, including Tiro, can change a document. Agents create proposals; only the author accepts them. |
-| Markdown is the document | The stored text is plain Markdown that the author can copy out and use in any other tool. |
-| Every change can be explained | Each version records its author, its time and, for an agent's edit, the proposal and comment it came from. |
+| Markdown is the document | The stored text is plain Markdown. The author can bring Markdown files in and download any document or the whole library. |
+| Every change can be explained | Each version records its author, its time and, for an agent's edit, the proposal and the comment or chat message it came from. |
 | All agents use the same interface | Tiro connects through the same MCP interface as an external agent and gets no extra abilities. |
-| Small enough for one person to run | One service, one database file, one web interface for the computer, the phone and the Mac app. |
+| Small enough for one person to run | One service, one database file, one web interface, in Ukrainian and English, for the computer, the phone and the Mac app. |
 
 ## What the prototype has to prove
 

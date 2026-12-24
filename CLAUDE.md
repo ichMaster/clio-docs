@@ -12,12 +12,19 @@ The repository holds specifications, in English only:
 | --- | --- |
 | `specification/concept/Clio Docs Concept.md` | The author's decisions. If another file contradicts it, the concept is right |
 | `specification/Vision.md` | Problem, principles, what the prototype has to prove |
-| `specification/UX.md` | Screens, use cases UC-1 to UC-11, comment and proposal states |
+| `specification/UX.md` | Screens, languages, use cases UC-1 to UC-12, comment and proposal states |
 | `specification/Architecture.md` | Processes, data model, mechanisms, deployment |
 | `specification/Access.md` | Permissions, authentication, REST endpoints, events, MCP tools |
-| `specification/Roadmap.md` | Milestones M0 to M6 and the working assumptions A1 to A10 |
+| `specification/Roadmap.md` | Progress, milestones M0 to M6 and the working assumptions A1 to A14 |
 
-The working assumptions A1 to A10 settle points the concept leaves open. The author confirmed them on 2026-12-24, so treat them as decisions. When one changes, update every file listed in its row.
+The working assumptions A1 to A14 settle points the concept leaves open. Treat them as decisions. When one changes, update every file listed in its row.
+
+## Tracking progress
+
+The Progress table in `specification/Roadmap.md` must always be current:
+
+- When work on a milestone begins, set it to In progress with the start date and time. Mark it Done only after checking every point of its "Done when"; the author decides this for M6.
+- When a milestone ends, run `python3 tools/claude_time.py --since <start> --until <end>` and record the total as Claude's working time. Do it at once, because Claude Code deletes old session logs.
 
 ## What is being built
 
@@ -49,7 +56,9 @@ Facts that are easy to get wrong:
 
 - REST handlers and MCP tools must call the same service functions, so each rule exists once.
 - `mcp` 2.x uses `MCPServer`; examples for 1.x do not apply. FastAPI dependencies do not protect the mounted `/mcp`, and the host application must run `mcp.session_manager.run()` in its lifespan.
-- Milkdown rewrites `[[document]]` as `\[\[document]]` when it saves, unless its Markdown `text` handler is replaced. Opening a document must never save it.
+- Milkdown writes back the whole document and changes text the user did not touch: table padding, `[[document]]` links, front matter. The editor must keep the source text of unchanged blocks; see "Markdown in the editor" in `specification/Architecture.md`.
+- The editor and the server must number Markdown blocks in the same way, because comments and proposals refer to blocks by number.
+- The interface is in Ukrainian (default) and English. The server returns codes, never texts for the user.
 - `ANTHROPIC_API_KEY` takes precedence over the subscription token `CLAUDE_CODE_OAUTH_TOKEN`; do not set it. Do not build a Claude sign-in into the web interface.
 
 ## Out of prototype scope

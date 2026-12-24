@@ -15,13 +15,17 @@ This file describes what the user sees and does in the prototype. Marks such as 
 | Screen | Contents |
 | --- | --- |
 | Sign-in | One password field (A7). |
-| Library | The folder tree. On a computer it is the left panel; on a phone it is a separate page. |
-| Document | The editor in the middle; comments beside the paragraphs they belong to; a history button. |
-| Proposal review | The diff between the current text and the proposal, with Accept and Reject. |
+| Library | The folder tree and the trash. On a computer it is the left panel; on a phone it is a separate page. |
+| Document | The editor in the middle; comments beside the paragraphs they belong to; history and download buttons. |
+| Proposal review | The diff between the current text and the proposal, with Accept and Reject. Shown in formatted text, with a switch to Markdown (A14). |
 | Pending proposals | All proposals waiting for a decision, across the library. |
 | History | The list of versions with author and time, comparison of two versions, rollback. |
 | Chat | One conversation with Tiro for the whole library. A side panel on a computer, a full page on a phone. |
-| Settings | Tokens for external agents and the state of the connection to Claude. |
+| Settings | Language, tokens for external agents, the state of the connection to Claude, signed-in devices, export of the library. |
+
+## Languages
+
+The interface is in Ukrainian and English, Ukrainian by default (A11). The user switches the language on the sign-in page or in Settings; the choice is stored on each device. The language of the interface does not affect documents or Tiro: Tiro replies in the language of the comment (A12). This file gives interface texts in English.
 
 ## Use cases
 
@@ -32,11 +36,14 @@ This file describes what the user sees and does in the prototype. Marks such as 
 
 If the password is wrong, the page says so and keeps the field in focus. After repeated failures the page says when the next attempt is possible.
 
+If a device is lost, the user opens Settings on another one and signs out that device or all devices.
+
 ### UC-2. Organize the library
 
 1. The user creates a folder or a document in the selected folder and types its name.
 2. The user renames an item in place, or moves it by dragging it or by choosing "Move to…".
-3. The user deletes an item after a confirmation that names it. For a folder, the confirmation also states how many documents it contains. Deletion is permanent (A9).
+3. The user deletes an item, and it moves to the trash. For a folder, a confirmation first states how many documents it contains.
+4. The user can return an item from the trash for 30 days. After that it is removed permanently (A9). Removing an item earlier or emptying the trash needs a confirmation.
 
 "Move to…" must exist beside dragging, because dragging in a tree is unreliable on a phone.
 
@@ -49,6 +56,7 @@ If the password is wrong, the page says so and keeps the field in focus. After r
 - **No connection:** the header shows "Not saved: no connection". The text stays in the editor, and saving is retried until it succeeds.
 - **The document was changed on another device:** the editor does not overwrite the newer text. It shows both texts as a diff and asks which one to keep.
 - **Links:** the user can type `[[document]]`. The text is kept exactly as typed; it does not work as a link in the prototype.
+- **Images:** an image from another site is not loaded; its address is shown instead.
 
 ### UC-4. Ask for an edit with a comment
 
@@ -73,21 +81,24 @@ This is the main use case.
 
 - **The user rejects:** the document does not change. The comment stays open, so the user can reply with a more precise instruction (A5).
 - **The document changed after the proposal was made, in other paragraphs:** the diff is shown against the current text and the proposal can be accepted as usual (A3).
-- **The same paragraph was changed:** Accept is disabled. The screen shows where the two texts disagree and offers "Ask for a new proposal" (A3).
-- **The user accepted by mistake:** the user returns to the previous version through UC-8.
+- **The same paragraph, list item or table row was changed:** the proposal is marked "Out of date" and Accept is disabled. The screen shows where the two texts disagree and offers "Ask for a new proposal" (A3). Tiro then answers in the same comment or in the chat. For a proposal that an external agent made without a comment, only Reject is available.
+- **Several agents answered the comment:** their proposals are shown side by side with the agents' names. Accepting one rejects the others (A5).
+- **The user accepted by mistake:** the user returns to the previous version through UC-8 and can reopen the comment (UC-6).
 
 ### UC-6. Continue a comment thread
 
 1. The user writes a reply under an open comment, for example after rejecting a proposal.
 2. Tiro reads the whole thread and returns a new proposal or a reply (A5).
-3. A new proposal replaces the previous pending one, so a comment never has two proposals waiting.
+3. A new proposal replaces the pending one from the same agent, so an agent never has two proposals waiting in one comment (A5).
 
-The user can close a comment at any time without accepting anything (A5). Closed comments are hidden by default and can be shown.
+The user can close a comment at any time without accepting anything (A5). Closed comments are hidden by default and can be shown, with the reason they were closed.
+
+The user can reopen a closed comment. If its paragraph no longer exists, the user first chooses another one. Reopening does not start Tiro; a reply does.
 
 ### UC-7. Chat with Tiro
 
 1. The user opens the chat and writes a message. Typing `[[` opens a list of documents to reference.
-2. Tiro's answer appears as it is being written.
+2. Tiro reads the latest saved text, including changes that are not in the history yet. The answer appears as it is being written.
 3. If the user asks for an edit, Tiro creates a proposal. The chat shows it as a card with the document name and a "Review" button that opens UC-5.
 
 There is one conversation for the whole library. Tiro cannot create, move or delete documents; if asked, it says so.
@@ -122,6 +133,13 @@ Reading, chat and decisions on proposals are the priority on a phone. Editing te
 
 If the subscription's usage limit is reached, the message says so instead of asking for a new authorization. Writing, versions and external agents work normally in both cases.
 
+### UC-12. Bring documents in and take them out
+
+1. In the library, the user chooses "Import Markdown" and selects one or more `.md` files, or pastes Markdown text. Each file becomes a document in the selected folder, named after the file (A13).
+2. The user downloads a document as an `.md` file, or the whole library from Settings as a ZIP archive with the same folders.
+
+The text of an imported document is stored exactly as it was in the file. A file that is not valid UTF-8 text is refused, and the message names it. This is a one-time copy: later changes in the file do not reach Clio Docs.
+
 ## States
 
 A comment has two stored states, open and closed. The status shown to the user is more detailed:
@@ -131,10 +149,11 @@ A comment has two stored states, open and closed. The status shown to the user i
 | Waiting for Tiro | In the queue | Close |
 | Tiro is working | A run is in progress | Close |
 | Proposal ready | A proposal is pending | Review, reply, close |
+| Proposal out of date | The same part of the text changed after the proposal was made | Ask for a new proposal, reply, close |
 | Tiro replied | The last entry is Tiro's reply | Reply, close |
 | Tiro could not answer | The run failed | Try again, reply, close |
 | Proposal rejected | The user rejected the last proposal | Reply, close |
-| Closed | A proposal was accepted, the paragraph was deleted, or the user closed the comment | Read |
+| Closed | A proposal was accepted, the paragraph was deleted, or the user closed the comment | Read, reopen |
 
 A proposal is pending, accepted or rejected. Closing a comment rejects its pending proposal (A5).
 
@@ -143,5 +162,6 @@ A proposal is pending, accepted or rejected. Closing a comment rejects its pendi
 - The user can always tell who wrote a text: the user, Tiro or a named external agent.
 - Additions and deletions in a diff differ by more than colour: deleted text is struck through and added text is underlined.
 - Every error message says what happened, whether text was lost, and what to do next.
+- Layouts leave room for Ukrainian texts, which are often longer than English ones.
 - Actions on a phone need no hover, and buttons are at least 44 × 44 points.
 - The Mac app shows the same interface as the browser and adds no features of its own.

@@ -11,6 +11,8 @@ This file lists every address the service answers on, who may call it and how th
 | Create proposals | No | Yes | Yes | No |
 | Accept or reject proposals | Yes | No | No | No |
 | Create, edit, move or delete documents and folders | Yes | No | No | No |
+| Import and export Markdown | Yes | No | No | No |
+| Use the trash | Yes | No | No | No |
 | See history and restore versions | Yes | No | No | No |
 | Chat with Tiro | Yes | – | No | No |
 | Manage agent tokens | Yes | No | No | No |
@@ -23,15 +25,16 @@ Tiro and external agents have the same rights. Every token gives access to the w
 | --- | --- | --- |
 | User | Session cookie, issued after entering the password | `/api/*` |
 | External agent | `Authorization: Bearer <token>` | `/mcp` |
-| Tiro | The same header, with a token the server creates at each start and keeps only in memory | `/mcp` |
+| Tiro | The same header, with a token the server creates for each run, keeps only in memory and discards when the run ends | `/mcp` |
 
 An agent token is not accepted on `/api/*`, and a session cookie is not accepted on `/mcp`. This is what prevents an agent from accepting its own proposal.
 
 ### User session
 
 - There is one password (A7). Only its hash is stored, in `CLIO_PASSWORD_HASH`.
-- The cookie is `HttpOnly`, `Secure` and `SameSite=Lax`, and expires after 30 days without use.
-- After five wrong passwords, each further attempt has to wait, starting at one minute.
+- The cookie holds a random value; the database stores its hash together with the device. It is `HttpOnly`, `Secure` and `SameSite=Lax`, and the session expires after 30 days without use.
+- The user can end one session or all of them, for example after losing a phone. An ended session stops working on the next request.
+- After five wrong passwords from one network address, further attempts from that address have to wait, starting at one minute. The limit is not shared between addresses, so another person's attempts cannot lock the user out.
 - Requests that change data must have an `Origin` header equal to `CLIO_PUBLIC_URL`. Other websites therefore cannot send them on the user's behalf.
 
 ### Agent tokens
@@ -66,6 +69,7 @@ Things to know:
 | `GET /proposals`, `/chat`, `/settings` | The web interface on that screen | Public; contains no data |
 | `GET /assets/*` | Scripts and styles | Public |
 | `GET /health` | `{"status": "ok"}` | Public |
+| `GET /.well-known/oauth-protected-resource/mcp` | Description of the MCP address, published by the MCP SDK | Public; contains no data |
 
 FastAPI also publishes `/docs`, `/redoc` and `/openapi.json` by default, without authentication. Switch them off in production.
 
@@ -78,7 +82,10 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 | Method and address | Purpose |
 | --- | --- |
 | `POST /api/login` | Check the password and set the cookie |
-| `POST /api/logout` | End the session |
+| `POST /api/logout` | End this session |
+| `POST /api/logout-all` | End all sessions, including this one |
+| `GET /api/sessions` | Signed-in devices with last-use times |
+| `DELETE /api/sessions/{id}` | End one session |
 | `GET /api/session` | Whether the session is valid, and whether Tiro is connected to Claude |
 
 ### Library
@@ -88,11 +95,17 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 | `GET /api/tree` | All folders and documents, without text |
 | `POST /api/folders` | Create a folder: `name`, `parent_id` |
 | `PATCH /api/folders/{id}` | Rename or move |
-| `DELETE /api/folders/{id}` | Delete with everything inside |
-| `POST /api/documents` | Create a document: `name`, `folder_id` |
-| `GET /api/documents/{id}` | Text, draft revision, current version |
+| `DELETE /api/folders/{id}` | Move to the trash with everything inside |
+| `POST /api/documents` | Create a document: `name`, `folder_id`, `text` (optional, used for import) (A13) |
+| `GET /api/documents/{id}` | Draft text, `draft_revision`, `current_version_id` |
 | `PATCH /api/documents/{id}` | Rename or move |
-| `DELETE /api/documents/{id}` | Delete with its versions, comments and proposals |
+| `DELETE /api/documents/{id}` | Move to the trash with its versions, comments and proposals (A9) |
+| `GET /api/documents/{id}/export` | Download the text as an `.md` file |
+| `GET /api/export` | Download the whole library as a ZIP archive of `.md` files in folders |
+| `GET /api/trash` | Deleted folders and documents with the date of permanent removal |
+| `POST /api/trash/{id}/recover` | Return an item to its folder, or to the top level if the folder no longer exists |
+| `DELETE /api/trash/{id}` | Remove one item permanently |
+| `DELETE /api/trash` | Empty the trash |
 
 ### Text and versions
 
@@ -109,14 +122,16 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 | Method and address | Purpose |
 | --- | --- |
 | `GET /api/documents/{id}/comments` | Comments with replies and status; `?state=open` by default |
-| `POST /api/documents/{id}/comments` | Create a comment: `block_index`, `block_text`, `text`. Queues Tiro |
+| `POST /api/documents/{id}/comments` | Create a comment: `draft_revision`, `block_index`, `text`. Queues Tiro. `409` if the revision is out of date, because the number could then mean another block |
 | `POST /api/comments/{id}/replies` | Reply: `text`. Queues Tiro |
 | `POST /api/comments/{id}/close` | Close; rejects its pending proposal |
-| `POST /api/comments/{id}/retry` | Queue Tiro again: after a failure, or for a new proposal when there is a conflict |
+| `POST /api/comments/{id}/reopen` | Reopen a closed comment; `block_index` and `draft_revision` are required if its block no longer exists. Does not queue Tiro |
+| `POST /api/comments/{id}/retry` | Queue Tiro again after a failure |
 | `GET /api/proposals` | Proposals across the library; `?state=pending` by default |
-| `GET /api/proposals/{id}` | Current text, merged text, conflicts, `current_version_id`, `draft_revision` |
+| `GET /api/proposals/{id}` | Current text, merged text, conflicting parts, `current_version_id`, `draft_revision` |
 | `POST /api/proposals/{id}/accept` | Accept: `current_version_id`, `draft_revision` as the user saw them. `409` if the text has changed or there is a conflict |
 | `POST /api/proposals/{id}/reject` | Reject |
+| `POST /api/proposals/{id}/redo` | Reject an out-of-date proposal and ask Tiro for a new one, in the comment or in the chat it came from. `409` for a proposal of an external agent without a comment, because the server cannot start that agent |
 
 ### Chat, tokens and events
 
@@ -134,7 +149,7 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 | Event | Sent when |
 | --- | --- |
 | `tree.changed` | A folder or document is created, renamed, moved or deleted |
-| `document.changed` | A document gets a new version |
+| `document.changed` | A document gets a new draft or version; carries `draft_revision` |
 | `comment.changed` | A comment is created, answered or closed, or its status changes |
 | `proposal.changed` | A proposal is created, accepted or rejected |
 | `chat.delta` | Tiro writes the next part of a chat answer |
@@ -148,9 +163,11 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 | `401` | No valid session |
 | `403` | Wrong `Origin` header |
 | `404` | The object does not exist |
-| `409` | The object changed since the caller read it, or a proposal has a conflict. The body contains the current state |
+| `409` | The object changed since the caller read it, or a proposal is out of date. The body contains the current state |
 | `422` | The request is malformed |
-| `429` | Too many sign-in attempts |
+| `429` | Too many sign-in attempts from this address |
+
+The body of every error has a `code`, for example `proposal_out_of_date`, and no text for the user. The interface shows the message in the chosen language (A11).
 
 ## MCP
 
@@ -158,14 +175,17 @@ The address is `{CLIO_PUBLIC_URL}/mcp`, with the Streamable HTTP transport.
 
 | Tool | Parameters | Result |
 | --- | --- | --- |
-| `list_documents` | – | Folders and documents with their IDs |
-| `read_document` | `document_id` | `version_id` and the current text as numbered blocks |
+| `list_documents` | – | Folders and documents with their IDs, without the trash |
+| `read_document` | `document_id` | `version_id` and the text as numbered blocks. Saves the draft as a version first, so the text is current (A1) |
 | `list_comments` | `document_id`, `state` | Comments with block numbers and replies |
 | `create_comment` | `document_id`, `version_id`, `block_index`, `text` | The new comment's ID |
 | `reply_to_comment` | `comment_id`, `text` | The new reply's ID |
-| `create_proposal` | `document_id`, `base_version_id`, `text`, `comment_id` (optional), `note` (optional) | The new proposal's ID |
+| `create_proposal` | `document_id`, `base_version_id`, `changes`, `comment_id` (optional), `note` (optional) | The new proposal's ID |
 
-- `create_proposal` takes the full new text of the document, not a fragment.
+- Blocks are numbered from 1. Link definitions are returned without a number and cannot be changed by an agent.
+- `changes` lists only the blocks to change. Each entry has an `action` (`replace`, `insert_after` or `delete`), a `block` number from `read_document`, and `text` except for `delete`. Block `0` with `insert_after` means the start of the document.
+- `comment_id` is left out when the edit was not requested in a comment (A4).
+- A new proposal replaces a pending one only from the same agent for the same comment (A5).
 - A comment made by an external agent also starts Tiro (A6).
 - There are no tools for accepting proposals, for creating or deleting documents, or for reading version history.
 
@@ -175,6 +195,21 @@ Example for Claude Code:
 claude mcp add --transport http clio https://docs.example.com/mcp \
   --header "Authorization: Bearer clio_…"
 ```
+
+### MCP errors
+
+A missing or revoked token gets `401` for the whole request. All other cases are reported as a tool error (`ToolError` in the SDK), whose text the agent can read and act on:
+
+| Case | What the message tells the agent |
+| --- | --- |
+| The document does not exist or is in the trash | Call `list_documents` |
+| The version does not belong to the document | Call `read_document` and use its `version_id` |
+| The block number does not exist in that version | The valid range |
+| `create_comment`: the block has been deleted since that version | Read the document again |
+| `create_proposal` or `reply_to_comment`: the comment is closed | Do not try again |
+| `create_proposal`: the changes leave the text as it was | Send a reply instead, if there is something to say |
+
+A proposal made from an older version of the same document is not an error; it is merged as described in [Architecture](Architecture.md#accepting-a-proposal) (A3).
 
 ### Mounting `/mcp` in FastAPI
 
@@ -188,5 +223,5 @@ Four points from the MCP SDK documentation are easy to miss:
 ## Other protection
 
 - The service is reachable only over HTTPS, through the reverse proxy. The container's port is not published to the internet.
-- A `Content-Security-Policy` header allows scripts and images only from the service itself. Without it, an image address in an agent's text could send data to another server when the document is displayed.
+- A `Content-Security-Policy` header allows scripts and images only from the service itself. Without it, an image address in an agent's text could send data to another server when the document is displayed. Images from other sites are therefore not shown; the editor shows their address instead.
 - Passwords, tokens and document text are not written to logs.
