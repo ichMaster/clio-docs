@@ -176,6 +176,31 @@ test('a window in the background shows the newer text when the user returns', as
   await expect.poll(async () => (await read(page, id)).text).toBe('two three\n');
 });
 
+test('a late answer about the text does not replace what was typed meanwhile', async ({ page }) => {
+  const id = await open(page, 'one\n');
+  let answer = () => {};
+  const waiting = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(`**/api/documents/${id}`, async (route) => {
+    const response = await route.fetch();
+    await waiting;
+    await route.fulfill({ response });
+  });
+  const asked = page.waitForRequest(`**/api/documents/${id}`);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await asked;
+  const saved = page.waitForResponse('**/draft');
+  await type(page, 'one', ' A');
+  await saved;
+  await expect(status(page)).toHaveText('Saved');
+  const answered = page.waitForResponse(`**/api/documents/${id}`);
+  answer();
+  await answered;
+  await type(page, 'one A', ' B');
+  await expect(editor(page)).toHaveText('one A B');
+  await page.unroute(`**/api/documents/${id}`);
+  await expect.poll(async () => (await read(page, id)).text).toBe('one A B\n');
+});
+
 test('D0.2.6 Cmd+S or Ctrl+S, leaving and closing create one version each', async ({ page }) => {
   const id = await open(page, 'one\n');
   const save = async () => {

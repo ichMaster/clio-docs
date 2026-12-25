@@ -177,9 +177,11 @@ class DocumentPage implements Page {
     this.isChecking = true;
     try {
       const document = await api.document(this.document.id);
-      if (document.draft_revision === this.saver.revision || this.saver.isPending) return;
+      // The text can have been typed and saved here since the server was asked.
+      const isNewer = () => !this.saver.isPending && document.draft_revision > this.saver.revision;
+      if (!isNewer()) return;
       const editor = await this.edit(document.text);
-      if (this.saver.isPending || !this.element.isConnected) return editor.close();
+      if (!isNewer() || !this.element.isConnected) return editor.close();
       this.saver.replace(document);
       this.use(editor);
     } catch (failure) {
