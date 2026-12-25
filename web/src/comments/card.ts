@@ -20,6 +20,8 @@ export interface CardActions {
 export interface Reviewed {
   id: number;
   canAccept: boolean;
+  /** Until then the user cannot decide. */
+  isSettled: boolean;
 }
 
 interface Shown {
@@ -32,7 +34,7 @@ interface Shown {
 
 /** A comment with its thread, or a proposal without a comment. It keeps what is being typed. */
 export class Card {
-  readonly element = h('section', { class: 'card' });
+  readonly element = h('section', { class: 'card', tabindex: '-1' });
   private readonly content = h('div', { class: 'thread' });
   private readonly message = h('p', { role: 'status', class: 'message' });
   private readonly reply: { field: TextField; form: HTMLFormElement } | undefined;
@@ -76,7 +78,7 @@ export class Card {
   }
 
   focus(): void {
-    this.element.querySelector<HTMLElement>('button, textarea')?.focus({ preventScroll: true });
+    this.element.focus({ preventScroll: true });
   }
 
   private thread(
@@ -120,16 +122,13 @@ export class Card {
     if (!isShown) return [about, ...result, h('div', { class: 'buttons' }, review)];
 
     const accept = this.button('Accept', () => this.actions.accept(), 'accept');
-    accept.disabled = !reviewed.canAccept;
+    accept.disabled = !reviewed.canAccept || !reviewed.isSettled;
+    const reject = this.button('Reject', () => this.actions.reject(item.id));
+    reject.disabled = !reviewed.isSettled;
     return [
       about,
       ...result,
-      h(
-        'div',
-        { class: 'buttons decision' },
-        accept,
-        this.button('Reject', () => this.actions.reject(item.id)),
-      ),
+      h('div', { class: 'buttons decision' }, accept, reject),
       h(
         'div',
         { class: 'buttons' },

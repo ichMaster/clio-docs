@@ -4,6 +4,12 @@ import { legend, type Show } from '../diff/view';
 import { h } from '../dom';
 import type { Insert } from '../editor/open';
 
+/**
+ * How long the changes of a proposal have to be on the screen before the user can decide about it.
+ * “Accept” appears where “Review” was, so the second click of a double click would press it.
+ */
+export const SETTLE = 600; // milliseconds
+
 /** A place in the current text that a proposal changes, or where it disagrees with the text. */
 export interface Part extends Pick<Insert, 'replaces' | 'after'> {
   show(how: Show): HTMLElement[];

@@ -18,7 +18,7 @@ import { phone, wide } from '../screen';
 import { errorText, proposalText } from '../texts';
 import { Card, type CardActions } from './card';
 import { TextField } from './field';
-import { blockOf, partsOf } from './review';
+import { blockOf, partsOf, SETTLE } from './review';
 
 const GAP = 10; // pixels between cards
 const NEW = 'new comment'; // the name of the block that the user has chosen
@@ -37,6 +37,8 @@ interface Item {
 interface Reviewed {
   review: Review;
   signature: string;
+  /** Whether the user has had the time to see the changes. */
+  isSettled: boolean;
   /** The shown changes by the number of the block that each of them hides. */
   replaced: Map<number, HTMLElement>;
 }
@@ -66,6 +68,7 @@ export class Comments {
   /** The closed comment that the user is choosing a block for. */
   private reopened: Comment | undefined;
   private frame = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
   isClosedShown = false;
 
   constructor(
@@ -129,6 +132,7 @@ export class Comments {
     this.editor = undefined; // it is closed, and an answer can still be on its way
     this.observer.disconnect();
     cancelAnimationFrame(this.frame);
+    clearTimeout(this.timer);
     wide().removeEventListener('change', this.onResize);
   }
 
@@ -257,6 +261,7 @@ export class Comments {
     const reviewed = this.reviewed && {
       id: this.reviewed.review.id,
       canAccept: this.reviewed.review.merged !== null,
+      isSettled: this.reviewed.isSettled,
     };
     this.items.forEach(({ name, card, comment, proposal }, i) => {
       const number = numbers.get(name);
@@ -514,8 +519,14 @@ export class Comments {
       if (replaces !== undefined) replaced.set(replaces, element);
       return { element, replaces, after };
     });
-    this.reviewed = { review, signature, replaced };
+    const reviewed = { review, signature, isSettled: false, replaced };
+    this.reviewed = reviewed;
     this.editor?.insert(inserts);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      reviewed.isSettled = true;
+      this.place();
+    }, SETTLE);
   }
 
   private hide(): void {

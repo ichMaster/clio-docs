@@ -161,6 +161,50 @@ test('UC-5 the changes of a proposal are shown, and accepting it makes a version
   await expect(page.getByText('Accepted.')).toBeVisible();
 });
 
+test('UC-5 a double click on “Review” does not accept the proposal', async ({ page }) => {
+  const id = await open(page, TEXT);
+  const agent = await Agent.connect(page, 'Claude Code');
+  const comment_id = await comment(page, 2, 'Shorter, please.');
+  await agent.propose(id, 2, 'The first paragraph.', { comment_id });
+  const button = page.getByRole('button', { name: 'Review: the proposal of Claude Code' });
+  await button.click({ trial: true }); // it is there and does not move any more
+  const box = await button.boundingBox();
+  if (!box) throw new Error('not visible');
+  const accept = page.getByRole('button', { name: 'Accept' });
+  const twice = async (x: number, y: number) => {
+    await page.mouse.click(x, y);
+    await expect(accept).toBeVisible();
+    await page.mouse.click(x, y);
+  };
+  await twice(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(accept).toBeEnabled();
+
+  if (!isPhone(page)) {
+    // The Enter key that is held down on “Review” does not go on to the next button.
+    await page.getByRole('button', { name: 'Hide the changes' }).click();
+    await button.focus();
+    await page.keyboard.down('Enter');
+    await expect(accept).toBeEnabled();
+    for (let i = 0; i < 5; i++) await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+  } else {
+    // The bar with the decision appears under the finger that has opened the page.
+    const place = await accept.boundingBox();
+    if (!place) throw new Error('not visible');
+    await page.getByRole('link', { name: 'All proposals' }).click();
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: /Review/ })
+      .click();
+    await expect(accept).toBeVisible();
+    await page.mouse.click(place.x + place.width / 2, place.y + place.height / 2);
+  }
+  await page.waitForTimeout(300);
+  expect(await reasons(page, id)).toEqual(['imported']);
+  await accept.click();
+  await expect.poll(() => reasons(page, id)).toEqual(['imported', 'accepted']);
+});
+
 test('UC-5 the text can be edited beside the shown changes and after the acceptance', async ({
   page,
 }) => {

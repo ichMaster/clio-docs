@@ -1,7 +1,7 @@
 import { api, ApiFailure, type Review } from '../api';
 import { pathOf } from '../address';
 import type { App, Page } from '../app';
-import { blockOf, partsOf } from '../comments/review';
+import { blockOf, partsOf, SETTLE } from '../comments/review';
 import { formatDateTime } from '../dates';
 import { viewSwitch } from '../diff/view';
 import { h, keepFocus } from '../dom';
@@ -32,6 +32,9 @@ class ProposalPage implements Page {
   private readonly bar = h('div', { class: 'decision-bar' });
   private readonly message = h('p', { role: 'status', class: 'message' });
   private signature = '';
+  /** Whether the user has had the time to see the changes. */
+  private isSettled = false;
+  private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly app: App,
@@ -49,6 +52,10 @@ class ProposalPage implements Page {
   }
 
   refresh(): void {}
+
+  leave(): void {
+    clearTimeout(this.timer);
+  }
 
   changed(): void {
     void this.load();
@@ -96,24 +103,36 @@ class ProposalPage implements Page {
       h('a', { href: pathOf.document(review.document_id) }, 'Open the whole document'),
     );
     keepFocus(this.bar, () => this.bar.replaceChildren(this.message, ...this.buttons()));
+    this.isSettled = false;
+    this.allow();
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.isSettled = true;
+      this.allow();
+    }, SETTLE);
+  }
+
+  /** Enable the buttons for what the user can do now. */
+  private allow(): void {
+    for (const button of this.bar.querySelectorAll('button')) {
+      const isPossible = button.className !== 'accept' || this.review.merged !== null;
+      button.disabled = !this.isSettled || !isPossible;
+    }
   }
 
   private buttons(): HTMLElement[] {
-    const { state, merged } = this.review;
-    if (state !== 'pending') return [];
-    const accept = h(
-      'button',
-      { type: 'button', class: 'accept', onclick: () => void this.decide(() => this.accept()) },
-      'Accept',
-    );
-    accept.disabled = merged === null;
+    if (this.review.state !== 'pending') return [];
     return [
       h(
         'button',
         { type: 'button', onclick: () => void this.decide(() => api.reject(this.review.id)) },
         'Reject',
       ),
-      accept,
+      h(
+        'button',
+        { type: 'button', class: 'accept', onclick: () => void this.decide(() => this.accept()) },
+        'Accept',
+      ),
     ];
   }
 
@@ -122,8 +141,7 @@ class ProposalPage implements Page {
   }
 
   private async decide(action: () => Promise<unknown>): Promise<void> {
-    const buttons = this.bar.querySelectorAll('button');
-    for (const button of buttons) button.disabled = true;
+    for (const button of this.bar.querySelectorAll('button')) button.disabled = true;
     this.message.textContent = '';
     try {
       await action();
@@ -131,9 +149,7 @@ class ProposalPage implements Page {
     } catch (failure) {
       this.failed(failure);
     } finally {
-      for (const button of buttons) {
-        button.disabled = button.className === 'accept' && this.review.merged === null;
-      }
+      this.allow();
     }
   }
 
