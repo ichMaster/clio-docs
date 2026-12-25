@@ -1,5 +1,19 @@
 Clio Docs — Release notes
 
+Version 0.3.0 (2026-12-25)
+---------------------------
+- Every block of a document has a number; pressing it writes a comment, which
+  stays with its block while the text changes
+- An external agent, for example Claude Code, connects with a token from
+  Settings. It reads the library, comments, replies and proposes changes
+- The changes of a proposal are shown in the text, or on a page of their own on
+  a phone. Accepting them makes a new version and closes the comment
+- Edits of the same document that do not touch the same paragraph, list item or
+  table row are merged; otherwise the proposal is marked as out of date
+- Everything new appears without loading the page again
+- The database is changed when the service starts: an image of 0.2.0 or older
+  cannot open it afterwards
+
 Version 0.2.0 (2026-12-25)
 ---------------------------
 - Documents and folders can be created, renamed, moved and deleted; deleted
