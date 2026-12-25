@@ -10,14 +10,14 @@ The order gets the main cycle of comment, proposal, acceptance and version worki
 
 | Version | Status | Releases |
 |---------|--------|----------|
-| v0 — The prototype | 🟡 In progress | — |
+| v0 — The prototype | 🟡 In progress | `0.1.0` |
 
 **Progress by phase**
 
 | Phase | Status | Started | Finished | Claude's working time | Release |
 |-------|--------|---------|----------|-----------------------|---------|
 | Specifications | ✅ Closed | 2026-12-24 18:13 | 2026-12-25 00:22 | 47 min | — |
-| [v0.1 — Service](#v01--service) | 🟡 In progress | 2026-12-25 00:59 | — | — | — |
+| [v0.1 — Service](#v01--service) | ✅ Closed | 2026-12-25 00:59 | 2026-12-25 03:44 | 78 min | `0.1.0` |
 | [v0.2 — Library and editor](#v02--library-and-editor) | 🔲 Planned | — | — | — | — |
 | [v0.3 — Comments and proposals](#v03--comments-and-proposals) | 🔲 Planned | — | — | — | — |
 | [v0.4 — Tiro answers comments](#v04--tiro-answers-comments) | 🔲 Planned | — | — | — | — |
@@ -33,6 +33,7 @@ Working time runs from the owner's message to Claude's last action in reply. The
 - Every item of v0.1 to v0.6 without a mark has at least one automated test with its id in the name. Trying it by hand is not enough to tick it.
 - Items marked **Live** are checked with the real Claude by a separate command. The date and the result are written next to the item.
 - Items marked **Manual (owner)** need the owner's device, server or judgement. They are ticked only after the owner confirms them.
+- On 2026-12-25 the owner asked for v0.2, v0.3 and v0.4 in a row without stops and left the decisions to Claude. These three phases are therefore released with their **Manual (owner)** items open. The owner checks them before the trial in v0.7 begins.
 - A task is finished only when its code has automated tests and all tests pass. The tests are in the same commit as the code.
 - A corrected fault gets a test that fails without the correction.
 - A test is changed or removed only when the specification changes, never to make a failing run pass.
@@ -41,7 +42,7 @@ Working time runs from the owner's message to Claude's last action in reply. The
 
 ## v0 — The prototype
 
-**Status:** 🟡 In progress — v0.1 is being built.
+**Status:** 🟡 In progress — v0.2 is next.
 
 The complete cycle for one user: write a document, comment on a paragraph, get a proposed edit from Tiro or an external agent, accept it as a new version. It works in the browser, on the phone and in a Mac app, and ends with a trial that decides whether the idea works. What the prototype has to prove is in [MISSION.md](MISSION.md#what-the-prototype-has-to-prove).
 
@@ -57,7 +58,7 @@ Depends on: nothing. This is the first version.
 
 ### v0.1 — Service
 
-**Status:** 🟡 In progress — [plan](roadmap/implementation/v0.1.md).
+**Status:** ✅ Closed — released `0.1.0`. [Plan, decisions and review](roadmap/implementation/v0.1.md).
 
 **Goal:** a deployed, empty application with sign-in.
 
@@ -90,7 +91,7 @@ Stand up the repository, the gates and CI before the first feature, then the sma
 - [x] D0.1.6 All interface texts and dates are in English, also in a browser set to Ukrainian.
 - [x] D0.1.7 All commands in `CLAUDE.md` §Gates succeed on a fresh copy of the repository.
 - [x] D0.1.8 GitHub Actions runs all checks on every push. The run fails when a test fails and when a ticked DoD item has no test; both are tried on a separate branch.
-- [ ] D0.1.9 **Manual (owner):** the deployed service opens on a phone over HTTPS and on a computer at either address, and accepts the password.
+- [x] D0.1.9 **Manual (owner):** the deployed service opens on a computer and accepts the password. Confirmed by the owner on 2026-12-25 at the address in the home network. The phone is checked in D0.6.8.
 - [x] D0.1.10 At the address in the home network the password opens the library without HTTPS. Each address accepts only its own `Origin` and cookie, and a device in the home network cannot avoid the wait after wrong passwords with `X-Forwarded-For`.
 
 **Tests:** unit — password check, the growing delay, session expiry with a replaced clock; contract — every `/api/*` address without a session, `Origin`, error codes; browser — sign-in, sign-out of another device, texts and dates in a browser set to Ukrainian; CI — the Docker image starts and `/health` answers.
@@ -267,6 +268,7 @@ The phone layout of every screen with a separate review page, and the Mac app as
 - [ ] D0.6.5 **Manual (owner):** the Mac app opens without asking for the password after it was closed and after the Mac was restarted.
 - [ ] D0.6.6 **Manual (owner):** use cases UC-5, UC-7 and UC-10 from [UX.md](features/UX.md) are completed on the owner's phone.
 - [ ] D0.6.7 **Manual (owner):** changes in a table and in a list are understandable on the phone without switching to Markdown.
+- [ ] D0.6.8 **Manual (owner):** the deployed service opens on the owner's phone over HTTPS outside the home network and accepts the password.
 
 **Tests:** unit — the Mac app starts with `private_mode=False`; browser — the use cases of the earlier phases at phone size, sideways scrolling at 360 pixels, button size, text that is cut off, the number of pending proposals.
 

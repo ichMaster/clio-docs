@@ -1,0 +1,9 @@
+Clio Docs — Release notes
+
+Version 0.1.0 (2026-12-25)
+---------------------------
+- The service runs in one Docker container on the owner's server
+- One password opens the library; after five wrong passwords an address has to wait
+- Settings lists the signed-in devices and signs out one of them or all
+- Two addresses: over HTTPS through Tailscale and, if switched on, over HTTP in the home network
+- The library is still empty: documents come with 0.2.0
