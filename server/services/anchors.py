@@ -2,7 +2,7 @@
 
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
@@ -98,29 +98,58 @@ class _Search:
             if j + 1 in near and _is_split(block, self._new[j], self._new[j + 1]):
                 return j
         far = [j for j, new_gap in self._new_gaps.items() if new_gap != gap]
-        parts = [j for j in near if _is_part(self._new[j], block)]
-        if sum(_share(block, self._new[j]) for j in parts) >= MOVED:
+        parts = self._parts(place, near)
+        if sum(_share(block.long, self._new[j].long) for j in parts) >= MOVED:
             return parts[0]
         found = self._best(place, near, IN_PLACE)
         return self._best(place, far, MOVED) if found is None else found
 
+    def _parts(self, place: int, candidates: list[int]) -> list[int]:
+        """The new blocks that were split off this one. Each has a part of it that no other has."""
+        block = self._old[place]
+        rest = block.long
+        parts = []
+        for j in sorted(candidates, key=lambda j: -len(self._new[j].text)):
+            new = self._new[j]
+            if _is_part(new, block, rest) and not self._other_origin(place, j, _is_from):
+                parts.append(j)
+                rest = rest - new.long
+        return sorted(parts)
+
     def _best(self, place: int, candidates: list[int], threshold: float) -> int | None:
         block = self._old[place]
-        scores = {j: _likeness(block, self._new[j]) for j in candidates}
+        merged = {j for j in candidates if self._is_merged(place, j)}
+        scores = {j: 1.0 if j in merged else _likeness(block, self._new[j]) for j in candidates}
         for j in sorted(candidates, key=lambda j: -scores[j]):
             if scores[j] < threshold:
                 break
-            if _is_inside(block, self._new[j]) or not self._has_other_origin(place, j, scores[j]):
+            if j in merged or not self._other_origin(place, j, _likeness):
                 return j
         return None
 
-    def _has_other_origin(self, place: int, candidate: int, score: float) -> bool:
-        """Another block that is gone too is more like the candidate, so that one was edited."""
+    def _is_merged(self, place: int, candidate: int) -> bool:
+        """The block is in the new one, besides the block that the new one was before."""
+        block, new = self._old[place], self._new[candidate]
+        if not _is_inside(block, new.text, new.long):
+            return False
+        main = self._other_origin(place, candidate, _likeness)
+        if main is None:
+            return True
+        if len(block.text) < SHORT:
+            return _count(block.text, new.text) > _count(block.text, main.text)
+        return _is_inside(block, new.text, new.long - main.long)
+
+    def _other_origin(
+        self, place: int, candidate: int, compare: Callable[[_Words, _Words], float]
+    ) -> _Words | None:
+        """Another block that is gone too, if the candidate is more like that one."""
         new, gap = self._new[candidate], self._new_gaps[candidate]
-        return any(
-            other != place and other_gap == gap and _likeness(self._old[other], new) > score
-            for other, other_gap in self._old_gaps.items()
-        )
+        score = compare(self._old[place], new)
+        others = [i for i, old_gap in self._old_gaps.items() if old_gap == gap and i != place]
+        best = max(others, key=lambda i: compare(self._old[i], new), default=None)
+        if best is None or compare(self._old[best], new) <= score:
+            return None
+        return self._old[best]
 
 
 def _words(text: str) -> _Words:
@@ -132,22 +161,29 @@ def _sequences(words: str, length: int) -> Counter[str]:
     return Counter(words[i : i + length] for i in range(max(1, len(words) - length + 1)))
 
 
-def _share(block: _Words, other: _Words) -> float:
+def _share(block: Counter[str], other: Counter[str]) -> float:
     """The part of the block that the other one has too."""
-    return (block.long & other.long).total() / block.long.total()
+    return (block & other).total() / block.total()
 
 
 def _likeness(old: _Words, new: _Words) -> float:
-    if _is_inside(old, new):
-        return 1.0
     return 2 * (old.short & new.short).total() / (old.short.total() + new.short.total())
 
 
-def _is_inside(old: _Words, new: _Words) -> bool:
-    """The block was merged into the new one."""
-    if len(old.text) < SHORT:
-        return f" {old.text} " in f" {new.text} "
-    return _share(old, new) >= WHOLE
+def _is_from(old: _Words, new: _Words) -> float:
+    """How probable it is that the new block was made from the old one, as a whole or as a part."""
+    return _likeness(old, new) + _share(new.long, old.long)
+
+
+def _count(words: str, text: str) -> int:
+    """How often the words are in the text."""
+    return f" {text.replace(' ', '  ')} ".count(f" {words.replace(' ', '  ')} ")
+
+
+def _is_inside(block: _Words, text: str, sequences: Counter[str]) -> bool:
+    if len(block.text) < SHORT:
+        return _count(block.text, text) > 0
+    return _share(block.long, sequences) >= WHOLE
 
 
 def _is_split(old: _Words, first: _Words, second: _Words) -> bool:
@@ -159,8 +195,8 @@ def _is_split(old: _Words, first: _Words, second: _Words) -> bool:
     return old.text.replace(" ", "").startswith(start + rest[:SHORT])
 
 
-def _is_part(new: _Words, old: _Words) -> bool:
-    """The new block was split off the old one. A short one only when the old one began with it."""
+def _is_part(new: _Words, old: _Words, rest: Counter[str]) -> bool:
+    """The new block is in the rest of the old one, a short one at its beginning."""
     if len(new.text) < SHORT:
         return f"{old.text} ".startswith(f"{new.text} ")
-    return _share(new, old) >= WHOLE
+    return _share(new.long, rest) >= WHOLE

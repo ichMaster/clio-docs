@@ -63,6 +63,26 @@ def _case(
     return make
 
 
+def _under_heading(
+    edit: Callable[[random.Random, str, list[str]], list[str]],
+) -> Callable[[random.Random, Texts, list[str]], Case]:
+    """A heading and the paragraph under it, which is edited, so it could take the comment."""
+
+    def make(pick: random.Random, texts: Texts, long: list[str]) -> Case:
+        blocks = pick.choice(texts)
+        places = [i for i, b in enumerate(blocks[1:]) if b in long and blocks[i][0] == "#"]
+        if not places:
+            return make(pick, texts, long)
+        place = pick.choice(places)
+        under = _replace_words(pick, blocks[place + 1], long, 0.1)
+        heading = edit(pick, blocks[place], long)
+        new = [*blocks[:place], *heading, under, *blocks[place + 2 :]]
+        right = place + 1 if heading else None
+        return "\n\n".join(blocks), "\n\n".join(new), place + 1, right
+
+    return make
+
+
 def _replace_words(pick: random.Random, block: str, long: list[str], share: float) -> str:
     """The other words come from the same documents, so they are about the same things."""
     pool = re.findall(r"\w+", pick.choice(long))
@@ -98,6 +118,8 @@ CASES = {
         lambda p, b, others: [p.choice(others), _replace_words(p, b, others, 0.2)], True, moved=1
     ),
     "deleted": _case(lambda p, b, others: [], False),
+    "a heading, two words added": _under_heading(lambda p, b, others: [f"{b} and more"]),
+    "a heading deleted": _under_heading(lambda p, b, others: []),
     "another block in its place": _case(lambda p, b, others: [p.choice(others)], False),
 }
 

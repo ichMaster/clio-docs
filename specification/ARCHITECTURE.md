@@ -132,17 +132,21 @@ When a new version is created, the server compares the blocks of the old and new
 
 `move_anchors` in `server/services/anchors.py` does this for every new version, whether the user edited the text, accepted a proposal or restored an old version. Blocks with the same text are found first. What remains between them is compared by the sequences of three characters that two blocks have in common, so an ending or a corrected letter counts little. A split is recognised first: the old block goes on from the end of one new block to the beginning of the next, also when the split is inside a word.
 
-The comparison must decide whether a block was edited or was deleted and replaced by another one. A block between the same neighbours counts as edited from a similarity of 0.3, one that would also have moved from 0.5. `tools/anchor_threshold.py` edits the 268 longer blocks of the sample documents and the specification in ways whose result is known; wrong results in per cent on 2026-12-25:
+Neighbours often have words in common, such as a heading and the paragraph under it, or two paragraphs of the same kind. So a changed block takes a comment only when no other changed block of the old version is more like it. It takes the comment of a merged block only when it has more of that block's text than it had before.
+
+The comparison must decide whether a block was edited or was deleted and replaced by another one. A block between the same neighbours counts as edited from a similarity of 0.3, one that would also have moved from 0.5. `tools/anchor_threshold.py` edits the 285 longer blocks and the headings of the sample documents and the specification in ways whose result is known; wrong results in per cent on 2026-12-25:
 
 | Edit | 0.2 / 0.4 | **0.3 / 0.5** | 0.4 / 0.6 | 0.5 / 0.7 |
 | --- | --- | --- | --- | --- |
 | 20 % of the words changed | 0 | 0 | 1 | 1 |
 | 40 % of the words changed | 0 | 1 | 5 | 16 |
-| 60 % of the words changed | 3 | 15 | 33 | 71 |
-| Half of the sentences deleted | 0 | 3 | 4 | 18 |
+| 60 % of the words changed | 6 | 16 | 34 | 70 |
+| Half of the sentences deleted | 1 | 5 | 8 | 17 |
 | Split in two; deleted | 0 | 0 | 0 | 0 |
-| A block inserted before, and edited | 1 | 1 | 1 | 3 |
-| Another block in its place | 24 | 7 | 2 | 0 |
+| A block inserted before, and edited | 1 | 2 | 2 | 3 |
+| Two words added to a heading, the paragraph under it edited | 0 | 0 | 0 | 0 |
+| A heading deleted, the paragraph under it edited | 1 | 1 | 1 | 1 |
+| Another block in its place | 27 | 11 | 3 | 1 |
 
 A comment that closes although it is needed is found again among the closed ones; a comment on the wrong text is not noticed. So neither side was given up for the other. The user can reopen a closed comment. If its block no longer exists, the user chooses another one.
 

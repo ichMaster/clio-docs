@@ -66,6 +66,50 @@ def test_a_short_block_is_found_word_for_word() -> None:
     assert move_anchors(text, text.replace("## Risk\n\n", ""), [1]) == {1: None}
 
 
+ACCEPTING = (
+    "Several comments are often open at once, so accepting a proposal makes the others out of date."
+)
+DESIGN = "The weekly meeting of the design team is on Monday at ten in the small room."
+SALES = "The weekly meeting of the sales team is on Friday at ten in the small room."
+
+
+def test_a_heading_with_words_of_the_paragraph_does_not_take_its_comment() -> None:
+    heading = "## Accepting a proposal"
+    text = f"{heading}\n\n{ACCEPTING}\n\n{RISK}\n"
+    edited = ACCEPTING.replace("often", "usually")
+    for new_heading in (f"{heading} (A3)", "## Accepting one proposal"):
+        new = text.replace(heading, new_heading).replace(ACCEPTING, edited)
+        assert move_anchors(text, new, [1, 2]) == {1: 1, 2: 2}
+    # The same when the heading is new.
+    without = f"{ACCEPTING}\n\n{RISK}\n"
+    new = f"{heading} (A3)\n\n{edited}\n\n{RISK}\n"
+    assert move_anchors(without, new, [1]) == {1: 2}
+
+
+def test_of_two_similar_blocks_each_keeps_its_comment() -> None:
+    text = f"{DESIGN}\n\n{SALES}\n"
+    new = text.replace("Monday", "Tuesday").replace("Friday", "Thursday")
+    assert move_anchors(text, new, [1, 2]) == {1: 1, 2: 2}
+    # One is deleted and the other edited.
+    assert move_anchors(text, SALES.replace("ten", "nine"), [1, 2]) == {1: None, 2: 1}
+    assert move_anchors(text, DESIGN.replace("ten", "nine"), [1, 2]) == {1: 1, 2: None}
+    # Both are now one block.
+    joined = f"{DESIGN} {SALES.replace('ten', 'nine')}"
+    assert move_anchors(text, joined, [1, 2]) == {1: 1, 2: 1}
+
+
+def test_the_comment_of_a_deleted_heading_does_not_go_to_a_paragraph_with_its_words() -> None:
+    text = f"## Budget\n\nThe budget is 100 euro.\n\n{RISK}\n"
+    edited = text.replace("100", "200")
+    assert move_anchors(text, edited, [1, 2]) == {1: 1, 2: 2}
+    assert move_anchors(text, edited.replace("## Budget\n\n", ""), [1, 2]) == {1: None, 2: 1}
+    renamed = edited.replace("## Budget", "## Money we have")
+    assert move_anchors(text, renamed, [1, 2]) == {1: None, 2: 2}
+    long = "## The budget of the whole trip\n\nThe budget of the whole trip is 100 euro.\n"
+    new = "The budget of the whole trip is 200 euro.\n"
+    assert move_anchors(long, new, [1, 2]) == {1: None, 2: 1}
+
+
 def test_the_marks_of_a_table_do_not_make_two_tables_alike() -> None:
     first = "| Place | Price |\n| --- | --- |\n| Lviv | 300 |\n| Kyiv | 500 |"
     second = "| Name | Phone |\n| --- | --- |\n| Olena | 77 |\n| Taras | 81 |"
