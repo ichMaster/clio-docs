@@ -67,8 +67,12 @@ test('UC-4 a comment appears beside its block and moves with it while the user t
   await expect(card(page, 4)).toContainText('Shorter, please.');
   await page.reload();
   await expect(card(page, 4)).toContainText('Shorter, please.');
-  const { comments } = await ask<CommentList>(page, 'GET', `/api/documents/${id}/comments`);
-  expect(comments[0]).toMatchObject({ block_index: 4, block_text: 'The second one' });
+  // The page that was left can have sent its last text while it was closing.
+  const anchor = async () => {
+    const { comments } = await ask<CommentList>(page, 'GET', `/api/documents/${id}/comments`);
+    return [comments[0]?.block_index, comments[0]?.block_text];
+  };
+  await expect.poll(anchor).toEqual([4, 'The second one']);
 });
 
 test('UC-4 a comment on text that was typed just now is sent with this text', async ({ page }) => {
