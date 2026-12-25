@@ -10,14 +10,14 @@ The order gets the main cycle of comment, proposal, acceptance and version worki
 
 | Version | Status | Releases |
 |---------|--------|----------|
-| v0 — The prototype | 🔲 Planned | — |
+| v0 — The prototype | 🟡 In progress | — |
 
 **Progress by phase**
 
 | Phase | Status | Started | Finished | Claude's working time | Release |
 |-------|--------|---------|----------|-----------------------|---------|
 | Specifications | ✅ Closed | 2026-12-24 18:13 | 2026-12-25 00:22 | 47 min | — |
-| [v0.1 — Service](#v01--service) | 🔲 Planned | — | — | — | — |
+| [v0.1 — Service](#v01--service) | 🟡 In progress | 2026-12-25 00:59 | — | — | — |
 | [v0.2 — Library and editor](#v02--library-and-editor) | 🔲 Planned | — | — | — | — |
 | [v0.3 — Comments and proposals](#v03--comments-and-proposals) | 🔲 Planned | — | — | — | — |
 | [v0.4 — Tiro answers comments](#v04--tiro-answers-comments) | 🔲 Planned | — | — | — | — |
@@ -41,7 +41,7 @@ Working time runs from the owner's message to Claude's last action in reply. The
 
 ## v0 — The prototype
 
-**Status:** 🔲 Planned — the specifications are ready, no phase has started.
+**Status:** 🟡 In progress — v0.1 is being built.
 
 The complete cycle for one user: write a document, comment on a paragraph, get a proposed edit from Tiro or an external agent, accept it as a new version. It works in the browser, on the phone and in a Mac app, and ends with a trial that decides whether the idea works. What the prototype has to prove is in [MISSION.md](MISSION.md#what-the-prototype-has-to-prove).
 
@@ -57,7 +57,7 @@ Depends on: nothing. This is the first version.
 
 ### v0.1 — Service
 
-**Status:** 🔲 Planned.
+**Status:** 🟡 In progress — [plan](roadmap/implementation/v0.1.md).
 
 **Goal:** a deployed, empty application with sign-in.
 
@@ -67,7 +67,7 @@ Stand up the repository, the gates and CI before the first feature, then the sma
 
 **Decisions:** [A7, A11](#decisions-the-owner-2026-12-24).
 
-**Needed from the owner:** the address of the service, access to the server or a person who runs the container there, and the name of the reverse proxy in use.
+**Needed from the owner:** consent to deploy to the server, one Tailscale Serve command there, and the way the owner's computer reaches the service.
 
 **Tasks:**
 - Create `server/`, `web/` and `samples/` with pinned dependency versions.
@@ -78,8 +78,8 @@ Stand up the repository, the gates and CI before the first feature, then the sma
 - Add a command that creates the password hash.
 - Add the `Origin` check, the `Content-Security-Policy` header and error codes, and switch off `/docs`, `/redoc` and `/openapi.json` in production.
 - Build the sign-in page, an empty library page, and Settings with signed-in devices.
-- Prepare the Docker image, `.env.example` and the deployment instructions in `docs/DEPLOY.md`.
-- Deploy behind the reverse proxy.
+- Prepare the Docker image and its publication, `.env.example`, the deployment script and the instructions in `docs/DEPLOY.md`.
+- Deploy behind Tailscale Serve, as described in [Deployment](ARCHITECTURE.md#deployment).
 
 **DoD:**
 - [ ] D0.1.1 The container starts with only the variables listed in [ARCHITECTURE.md](ARCHITECTURE.md#configuration-and-secrets), and `/health` answers.
@@ -320,7 +320,7 @@ The [concept](features/clio-docs-concept-en.md) does not specify the points belo
 | A4 | A proposal can exist without a comment | The concept lets the user ask for an edit in the chat, where there is no comment | ARCHITECTURE, ACCESS |
 | A5 | Tiro may reply instead of proposing. Rejection leaves the comment open, a user's reply starts Tiro again, the user can close and reopen a comment by hand. Each agent has at most one pending proposal per comment, and accepting one rejects the others | The concept has replies but does not say what happens after a rejection or a question, or when two agents answer | UX, ARCHITECTURE, ACCESS |
 | A6 | Comments from external agents start Tiro too; Tiro's own comments do not | The concept says "every new comment"; the exception prevents Tiro from answering itself endlessly | ARCHITECTURE, ACCESS |
-| A7 | The user signs in with one password | The concept has no sign-in, but the service is reachable from the internet and the phone | UX, ARCHITECTURE, ACCESS |
+| A7 | The user signs in with one password | The concept has no sign-in, but the service is open to the phone and to every other device in the owner's private network | UX, ARCHITECTURE, ACCESS |
 | A8 | All agent tokens have the same rights over the whole library | Permissions and roles are outside the prototype | ACCESS |
 | A9 | Deleted items stay in the trash for 30 days. The database is backed up daily, and 14 backups are kept | Restoring a whole backup to recover one document would undo all newer work | UX, ARCHITECTURE, ACCESS |
 | A10 | The trial lasts at least two weeks and is judged by the five statements in MISSION.md | The concept says what to prove but not how to judge it | MISSION, ROADMAP |

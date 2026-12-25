@@ -224,7 +224,7 @@ Four points from the MCP SDK documentation are easy to miss:
 
 ## Other protection
 
-- The service is reachable only over HTTPS, through the reverse proxy. The container's port is not published to the internet.
+- The service is reachable only over HTTPS, through Tailscale Serve, and only from devices in the owner's Tailscale network ([Deployment](../ARCHITECTURE.md#deployment)). The container's port is not published to the internet.
 - A `Content-Security-Policy` header allows scripts and images only from the service itself. Without it, an image address in an agent's text could send data to another server when the document is displayed. Images from other sites are therefore not shown; the editor shows their address instead.
 - Passwords, tokens and document text are not written to logs.
 

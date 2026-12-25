@@ -290,9 +290,14 @@ Permissions, sign-in, tokens and the protection of the service are described in 
 
 ## Deployment
 
-The service runs in one Docker container behind an HTTPS reverse proxy. One persistent volume holds the SQLite file and Claude's session files. The proxy must not buffer `/api/events`, and uvicorn must trust the proxy's forwarded headers.
+The service runs in one Docker container on the owner's Linux server, next to the owner's other services. One persistent volume holds the SQLite file and Claude's session files.
 
-The deployment instructions for the owner are written in v0.1 as `docs/DEPLOY.md`.
+- **Reverse proxy.** Tailscale Serve on the server accepts HTTPS and passes the requests on. Only devices in the owner's Tailscale network can open the service, and no port of the router is opened. The container's port is published only on the server's `127.0.0.1`. The proxy must not buffer `/api/events`.
+- **Client address.** Tailscale Serve replaces `X-Forwarded-For` with the address of the device. uvicorn must trust the forwarded headers, because the limit on wrong passwords counts by this address.
+- **Image.** GitHub Actions builds the image for `linux/amd64` and publishes it to the GitHub container registry, from `main` after all gates have passed and from release tags. It contains no secret.
+- **Deployment.** `deploy/deploy.sh` runs on the owner's computer: it copies the compose file to the server over SSH, pulls the image, restarts the container and requests `/health`. With `--dry-run` it only shows what would change. GitHub Actions never deploys.
+
+The instructions for the owner are written in v0.1 as `docs/DEPLOY.md`.
 
 ### Trash and backups
 
@@ -329,6 +334,7 @@ mac/             pywebview program
 samples/         Markdown documents used by the server and interface tests
 tests/           pytest: unit/, contract/, integration/
 tools/           development scripts
+deploy/          the compose file and the deployment script
 docs/            deployment, backups, the Mac app, the development pipeline
 specification/   MISSION, ARCHITECTURE, ROADMAP, features/, roadmap/implementation/
 .github/         workflows/ci.yml, which runs the gates
