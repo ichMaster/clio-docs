@@ -4,7 +4,7 @@
 - `reply: <text>` replies;
 - `fail: <error>` fails with this error, such as `usage_limit`;
 - `fail once: <error>` does the same, but replies when it is asked again;
-- `nothing` ends without an answer;
+- `nothing` ends without an answer, as in a test of another agent: `nothing: make it shorter`;
 - everything else keeps it working until it is stopped.
 
 The browser tests start the service with it: `python -m tests.tiro`, with the options of the server.

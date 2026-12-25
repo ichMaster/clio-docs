@@ -46,7 +46,11 @@ export async function leave(page: Page): Promise<void> {
 
 /** Put the cursor at the end of a block and type. */
 export async function type(page: Page, block: string, text: string): Promise<void> {
-  await editor(page).getByText(block, { exact: true }).click();
+  const element = editor(page).getByText(block, { exact: true });
+  const box = await element.boundingBox();
+  // The End key goes to the end of a line, so the click has to be in the last one.
+  const last = box ? { position: { x: box.width - 2, y: box.height - 4 } } : {};
+  await element.click(last);
   await page.keyboard.press('End');
   await page.keyboard.type(text);
 }

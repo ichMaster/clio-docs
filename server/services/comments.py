@@ -382,7 +382,8 @@ def _status(
     run: AgentRun | None,
     has_answered: bool,
 ) -> Status:
-    """What happened last decides. An external agent can answer while Tiro is still working."""
+    """What waits for the user comes first, then an answer that is still to come, then what
+    happened last. An external agent can answer while Tiro is still working."""
     if comment.state == "closed":
         return "closed"
     is_active = run is not None and run.state in ACTIVE and not has_answered
@@ -395,6 +396,8 @@ def _status(
     ]
     if pending:
         return "out_of_date" if all(item.is_out_of_date for item in pending) else "ready"
+    if run is not None and is_active:
+        return "waiting" if run.state == "queued" else "working"
 
     rejected = [item.decided_at for item in proposals if item.reject_reason == "by_user"]
     last_rejected = max((time for time in rejected if time), default=None)
@@ -402,8 +405,6 @@ def _status(
     is_answered = last_reply is not None and last_reply.author_type == "agent"
     answers = [last_rejected, last_reply.created_at if last_reply and is_answered else None]
     last_answer = max((time for time in answers if time), default=None)
-    if run is not None and is_active and (last_answer is None or last_answer < run.created_at):
-        return "waiting" if run.state == "queued" else "working"
     failed_at = run.finished_at if run is not None and run.state == "failed" else None
     if failed_at is not None and (last_answer is None or last_answer <= failed_at):
         return "failed"

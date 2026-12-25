@@ -161,6 +161,8 @@ A comment has two stored states, open and closed. The status shown to the user i
 | Proposal rejected | The user rejected the last proposal | Reply, close |
 | Closed | A proposal was accepted, the paragraph was deleted, or the user closed the comment | Read, reopen |
 
+While Tiro has not answered yet, the comment says so even if the user rejects an older proposal or an external agent replies in the meantime. Only a pending proposal that is newer than the request comes before it, because it waits for the user.
+
 A proposal is pending, accepted or rejected. Closing a comment rejects its pending proposal (A5).
 
 ## Rules for the interface

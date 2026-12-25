@@ -222,7 +222,12 @@ def test_the_status_follows_what_happened_last(
     task = start(services)
     assert status() == "working"
     services.proposals.reject(first)
-    assert status() == "rejected"
+    assert status() == "working"  # an answer is still to come
+    services.comments.reply(comment, "I looked too.", "Agent")
+    assert status() == "working"
+    other = services.propose(document, SHORT, comment_id=comment, agent="Agent")
+    assert status() == "ready"  # there is something to decide
+    services.proposals.reject(other)
     services.runs.finish(task.run_id, "usage_limit")
     assert status() == "failed"
     services.comments.reply(comment, "Like this?", "Agent")

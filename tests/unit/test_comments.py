@@ -66,8 +66,15 @@ def test_comments_are_in_the_order_of_the_text(services: Services, document: int
     assert [item.id for item in listed] == [comments[1], comments[3], comments[2], comments[0]]
 
 
+def tiro_fails(services: Services) -> None:
+    task = services.runs.next()
+    assert task is not None
+    services.runs.finish(task.run_id, "usage_limit")
+
+
 def test_a_thread(services: Services, document: int, clock: FakeClock) -> None:
     comment = services.comment(document, 2)
+    tiro_fails(services)
     clock.advance(minutes=1)
     services.comments.reply(comment, "Do you mean the first?", "Agent")
     item = services.item(document, comment)
@@ -86,6 +93,7 @@ def test_the_status_follows_the_proposals(
     services: Services, document: int, clock: FakeClock
 ) -> None:
     comment = services.comment(document, 2)
+    tiro_fails(services)
     proposal = services.propose(document, Change("replace", 2, "Short."), comment_id=comment)
     assert services.item(document, comment).status == "ready"
 

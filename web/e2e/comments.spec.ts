@@ -228,7 +228,8 @@ test('UC-5 the text can be edited beside the shown changes and after the accepta
 test('UC-6 a rejected proposal changes nothing, and the thread goes on', async ({ page }) => {
   const id = await open(page, TEXT);
   const agent = await Agent.connect(page, 'Claude Code');
-  const comment_id = await comment(page, 2, 'Shorter, please.');
+  const comment_id = await comment(page, 2, 'nothing: shorter, please.');
+  await expect(card(page, 2)).toContainText('Tiro could not answer');
   await agent.propose(id, 2, 'Too short.', { comment_id });
   await review(page, 'Claude Code');
   await page.getByRole('button', { name: 'Reject' }).click();
@@ -239,10 +240,11 @@ test('UC-6 a rejected proposal changes nothing, and the thread goes on', async (
   await expect(card(page, 2)).toContainText('Proposal rejected');
   expect((await read(page, id)).text).toBe(TEXT);
 
-  await card(page, 2).getByRole('textbox', { name: 'Reply' }).fill('Keep the word “first”.');
+  await card(page, 2).getByRole('textbox', { name: 'Reply' }).fill('nothing: keep “first”.');
   await card(page, 2).getByRole('button', { name: 'Reply' }).click();
-  await expect(card(page, 2)).toContainText('You: Keep the word “first”.');
+  await expect(card(page, 2)).toContainText('You: nothing: keep “first”.');
   await expect(card(page, 2).getByRole('textbox', { name: 'Reply' })).toHaveValue('');
+  await expect(card(page, 2)).toContainText('Tiro could not answer');
   await agent.call('reply_to_comment', { comment_id, text: 'Only this word?' });
   await expect(card(page, 2)).toContainText('Claude Code replied');
   await agent.propose(id, 2, 'The first.', { comment_id });
@@ -263,7 +265,8 @@ test('D0.3.3 an out-of-date proposal shows where the texts disagree and cannot b
 }) => {
   const id = await open(page, TEXT);
   const agent = await Agent.connect(page, 'Claude Code');
-  const comment_id = await comment(page, 2, 'Shorter, please.');
+  const comment_id = await comment(page, 2, 'nothing: shorter, please.');
+  await expect(card(page, 2)).toContainText('Tiro could not answer');
   await agent.propose(id, 2, 'The first paragraph.', { comment_id });
   await expect(card(page, 2)).toContainText('Proposal ready');
   await type(page, 'The first paragraph has some words in it.', ' Mine');
