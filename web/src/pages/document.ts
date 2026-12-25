@@ -3,6 +3,7 @@ import { pathOf } from '../address';
 import type { App, Page } from '../app';
 import { diffView } from '../diff/view';
 import { h } from '../dom';
+import { afterLastRequest } from '../editor/lastRequest';
 import { type OpenEditor, openEditor } from '../editor/open';
 import type { Saver } from '../editor/saver';
 import { moveTo, moveToTrash, rename } from '../library/actions';
@@ -12,7 +13,7 @@ import { saveText } from '../texts';
 
 export async function documentPage(app: App, id: number): Promise<Page> {
   await app.savers.settled(id);
-  const document = await api.document(id);
+  const document = await afterLastRequest(id, () => api.document(id));
   const saver = app.savers.open(document);
   const page = new DocumentPage(app, document, saver);
   await page.open();

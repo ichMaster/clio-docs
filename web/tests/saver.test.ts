@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { ApiFailure, type DocumentText, type Draft, type LastDraft } from '../src/api';

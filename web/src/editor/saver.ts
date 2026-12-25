@@ -1,4 +1,5 @@
 import { type api, ApiFailure, type DocumentText, type LastDraft } from '../api';
+import { rememberLastRequest } from './lastRequest';
 
 export type SaveState =
   | { kind: 'saved' | 'saving' }
@@ -123,6 +124,7 @@ export class Saver {
     const draft = this.lastDraft();
     if (this.state.kind === 'conflict' || (!draft && !this.needsVersion)) return;
     const sent = draft && fits(draft) ? draft : undefined;
+    if (sent) rememberLastRequest(this.id, sent.draft_revision);
     this.requests.saveVersion(this.id, 'left', sent, { keepalive: true }).then(
       // The page can come back when the user presses "Back".
       (answer) => {

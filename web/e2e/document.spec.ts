@@ -269,6 +269,18 @@ test('D0.2.6 Cmd+S or Ctrl+S, leaving and closing create one version each', asyn
   await expect.poll(() => reasons(page, id)).toEqual(['imported', 'saved', 'left', 'left']);
 });
 
+test('D0.2.6 a reloaded page shows the last words, also when they arrive late', async ({
+  page,
+}) => {
+  const id = await open(page, 'one\n');
+  // The server answers the new page before it has read the last request of the old one.
+  const json = await read(page, id);
+  await page.route(`**/api/documents/${id}`, (route) => route.fulfill({ json }), { times: 1 });
+  await type(page, 'one', ' A');
+  await page.reload();
+  await expect(editor(page)).toHaveText('one A');
+});
+
 test('D0.2.6 the last words are saved when a page is closed during a slow request', async ({
   page,
 }) => {
@@ -367,7 +379,7 @@ test('UC-2 an open document is renamed, moved and deleted', async ({ page }) => 
   await act('Concept', 'Move to…');
   await page.getByLabel('Folder', { exact: true }).selectOption({ label: '\u2003Notes' });
   await page.getByRole('button', { name: 'Move', exact: true }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.document .folder')).toHaveText('Notes');
   await act('Concept', 'Move to trash');
   await expect(page.getByRole('heading', { name: 'Notes' })).toBeVisible();
   await expect(page.getByText('This folder is empty.')).toBeVisible();
