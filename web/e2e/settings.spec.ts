@@ -46,6 +46,34 @@ test('D0.1.4 a device signed out from another one has to enter the password agai
   await phone.context().close();
 });
 
+test('a double click signs out one device, not also the next in the list', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const first = await openPhone(browser, baseURL);
+  const second = await openPhone(browser, baseURL);
+  await openSettings(page);
+  const buttons = page.getByRole('button', { name: 'Sign out: iPhone, Safari' });
+  await expect(buttons).toHaveCount(2);
+  const box = await buttons.first().boundingBox();
+  if (!box) throw new Error('the button is not on the screen');
+  const place = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  await page.mouse.click(...place);
+  await expect(page.getByRole('status')).toHaveText('iPhone, Safari is signed out.');
+  await page.mouse.click(...place);
+
+  await page.reload();
+  await expect(buttons).toHaveCount(1);
+  // The list starts with the device used last, so the first button belonged to the second phone.
+  await second.reload();
+  await expect(second.getByLabel('Password')).toBeVisible();
+  await first.reload();
+  await expect(first.getByRole('heading', { name: 'Library' })).toBeVisible();
+  await first.context().close();
+  await second.context().close();
+});
+
 test('signing out on this device', async ({ page }) => {
   await openSettings(page);
   await page.getByRole('button', { name: /^Sign out: .*This device$/ }).click();

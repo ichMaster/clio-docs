@@ -43,18 +43,23 @@ export function settingsPage(onSignedOut: () => void): HTMLElement {
     table.hidden = false;
   }
 
-  async function signOut(device: Device): Promise<void> {
+  async function signOut(device: Device, button: HTMLButtonElement): Promise<void> {
+    button.disabled = true;
     try {
       await api.signOutDevice(device.id);
     } catch (failure) {
       // The device is already signed out, for example from another one.
       if ((failure as ApiFailure).code !== 'not_found') throw failure;
+    } finally {
+      button.disabled = false;
     }
     if (device.current) {
       onSignedOut();
       return;
     }
-    await load();
+    // The row stays in its place. If the list moved up, the second click of a double click would
+    // sign out the next device.
+    button.replaceWith('Signed out');
     done.textContent = `${device.device_name} is signed out.`;
   }
 
@@ -65,24 +70,18 @@ export function settingsPage(onSignedOut: () => void): HTMLElement {
 
   function row(device: Device, now: number): HTMLElement {
     const lastUse = device.current ? 'This device' : formatDateTime(device.last_used_at, now);
+    const button = h(
+      'button',
+      { type: 'button', 'aria-label': `Sign out: ${device.device_name}, ${lastUse}` },
+      'Sign out',
+    );
+    button.addEventListener('click', () => void attempt(() => signOut(device, button)));
     return h(
       'tr',
       {},
       h('th', { scope: 'row' }, device.device_name),
       h('td', {}, lastUse),
-      h(
-        'td',
-        {},
-        h(
-          'button',
-          {
-            type: 'button',
-            'aria-label': `Sign out: ${device.device_name}, ${lastUse}`,
-            onclick: () => void attempt(() => signOut(device)),
-          },
-          'Sign out',
-        ),
-      ),
+      h('td', {}, button),
     );
   }
 
