@@ -20,12 +20,12 @@ The order gets the main cycle of comment, proposal, acceptance and version worki
 | [v0.1 — Service](#v01--service) | ✅ Closed | 2026-12-25 00:59 | 2026-12-25 03:44 | 78 min | `0.1.0` |
 | [v0.2 — Library and editor](#v02--library-and-editor) | ✅ Closed | 2026-12-25 03:45 | 2026-12-25 06:26 | about 125 min | `0.2.0` |
 | [v0.3 — Comments and proposals](#v03--comments-and-proposals) | ✅ Closed | 2026-12-25 06:26 | 2026-12-25 08:27 | about 95 min | `0.3.0` |
-| [v0.4 — Tiro answers comments](#v04--tiro-answers-comments) | 🔲 Planned | — | — | — | — |
+| [v0.4 — Tiro answers comments](#v04--tiro-answers-comments) | 🟡 In progress | 2026-12-25 07:05 | — | — | — |
 | [v0.5 — Chat](#v05--chat) | 🔲 Planned | — | — | — | — |
 | [v0.6 — Phone and Mac app](#v06--phone-and-mac-app) | 🔲 Planned | — | — | — | — |
 | [v0.7 — Trial](#v07--trial) | 🔲 Planned | — | — | — | — |
 
-Working time runs from the owner's message to Claude's last action in reply. The time the owner spends reading, testing or away is not counted. `python3 tools/claude_time.py` calculates it from the Claude Code session logs on the owner's computer; `--since` and `--until` select one phase. The result is recorded when the phase is released, because Claude Code deletes old logs. v0.2, v0.3 and v0.4 were built after one message of the owner, and the first functions of v0.3 were written while the corrections of v0.2 were being checked. The time of these three phases is therefore divided between them by estimate.
+Working time runs from the owner's message to Claude's last action in reply. The time the owner spends reading, testing or away is not counted. `python3 tools/claude_time.py` calculates it from the Claude Code session logs on the owner's computer; `--since` and `--until` select one phase. The result is recorded when the phase is released, because Claude Code deletes old logs. v0.2, v0.3 and v0.4 were built after one message of the owner, and each one was begun while the corrections of the one before it were being checked. The time of these three phases is therefore divided between them by estimate.
 
 **Rules for the DoD and tests**
 
@@ -174,7 +174,7 @@ Comments with anchors, proposals with the three-way merge, review inside the doc
 
 ### v0.4 — Tiro answers comments
 
-**Status:** 🔲 Planned.
+**Status:** 🟡 In progress — [plan](roadmap/implementation/v0.4.md).
 
 **Goal:** the main cycle works without an external agent.
 
