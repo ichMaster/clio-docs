@@ -22,6 +22,7 @@ import { blockOf, partsOf, SETTLE } from './review';
 
 const GAP = 10; // pixels between cards
 const NEW = 'new comment'; // the name of the block that the user has chosen
+const CHOOSE_ANOTHER = 'The block was deleted. Press the number of another one.';
 
 interface Item {
   name: string;
@@ -134,6 +135,13 @@ export class Comments {
     cancelAnimationFrame(this.frame);
     clearTimeout(this.timer);
     wide().removeEventListener('change', this.onResize);
+  }
+
+  /** The editor shows a newer text of the server. */
+  replaced(): void {
+    this.place();
+    if (this.form.hidden || this.reopened || this.editor?.anchors().has(NEW)) return;
+    this.label.textContent = CHOOSE_ANOTHER;
   }
 
   /** The user has typed something. */
@@ -403,6 +411,7 @@ export class Comments {
   private async send(): Promise<void> {
     const { text } = this.field;
     if (text === '') return this.field.element.focus();
+    if (!this.editor?.anchors().has(NEW)) return;
     this.problem.textContent = '';
     try {
       const place = await this.placeOf(NEW);

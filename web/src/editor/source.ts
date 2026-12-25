@@ -17,6 +17,9 @@ export function cut(text: string, spans: { start: number; end: number }[]): Part
   return { parts: spans.map(({ start, end }) => text.slice(start, end)), gaps };
 }
 
+/** The share of common words from which two blocks are taken for one block before and after an edit. */
+const ALIKE = 0.3;
+
 /** For every new block, the old one it came from. Old blocks are used at most once, in order. */
 export function origins(before: string[], after: string[]): (number | undefined)[] {
   const result: (number | undefined)[] = [];
@@ -39,20 +42,28 @@ export function origins(before: string[], after: string[]): (number | undefined)
   return result;
 }
 
-/** Match the blocks of one changed place by their words. */
+/** Match the blocks of one changed place by their words, or one by one if there are as many. */
 function pair(before: string[], after: string[]): (number | undefined)[] {
-  if (before.length === after.length) return after.map((_, i) => i);
+  const score = (i: number, j: number) => similarity(before[i] ?? '', after[j] ?? '');
+  const inOrder = after.map((_, i) => i);
+  const isOneByOne = before.length === after.length;
+  // To compare every block with every other one takes long in a long text.
+  if (isOneByOne && (after.length > 30 || inOrder.every((i) => score(i, i) > ALIKE))) {
+    return inOrder;
+  }
   let next = 0;
-  return after.map((text) => {
+  const similar = after.map((_, j) => {
     let best: number | undefined;
-    let bestScore = 0.3;
+    let bestScore = ALIKE;
     for (let i = next; i < before.length; i++) {
-      const score = similarity(before[i] ?? '', text);
-      if (score > bestScore) [best, bestScore] = [i, score];
+      if (score(i, j) > bestScore) [best, bestScore] = [i, score(i, j)];
     }
     if (best !== undefined) next = best + 1;
     return best;
   });
+  const total = (pairs: (number | undefined)[]) =>
+    pairs.reduce<number>((sum, i, j) => sum + (i === undefined ? 0 : score(i, j)), 0);
+  return isOneByOne && total(inOrder) >= total(similar) ? inOrder : similar;
 }
 
 /** The share of common words, from 0 to 1. */

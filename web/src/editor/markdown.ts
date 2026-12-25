@@ -109,7 +109,8 @@ export class MarkdownSource {
     return this.write(node) !== '';
   }
 
-  private write(node: Node): string {
+  /** The Markdown of one block. */
+  write(node: Node): string {
     let written = this.cache.get(node);
     if (written === undefined) {
       written = this.plain(tidy(node, this.serialize([node])));

@@ -1,0 +1,92 @@
+// @vitest-environment jsdom
+import { type Editor, editorViewCtx, parserCtx } from '@milkdown/kit/core';
+import { TextSelection } from '@milkdown/kit/prose/state';
+import { afterEach, expect, test } from 'vitest';
+
+import { exchange } from '../src/editor/exchange';
+import { MarkdownSource } from '../src/editor/markdown';
+import { milkdown } from '../src/editor/milkdown';
+
+const TEXT = '# Plan\n\nFirst one.\n\nSecond two.\n\nThird three.\n\nFourth four.\n';
+const LIST = `${TEXT}\n- one\n- two\n`; // the editor adds an empty paragraph after a list
+
+let editor: Editor | undefined;
+afterEach(async () => {
+  await editor?.destroy();
+});
+
+async function open(text: string) {
+  editor = await milkdown(document.createElement('div'), text).create();
+  const { ctx } = editor;
+  const view = ctx.get(editorViewCtx);
+  let source = new MarkdownSource(ctx, text);
+  return {
+    view,
+    text: () => source.text(),
+    /** Put the cursor behind these words. */
+    click(words: string) {
+      let place = -1;
+      view.state.doc.descendants((node, position) => {
+        const at = node.isText ? (node.text ?? '').indexOf(words) : -1;
+        if (at >= 0) place = position + at + words.length;
+      });
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, place)));
+    },
+    /** The text of another device arrives. */
+    take(next: string) {
+      const parsed = ctx.get(parserCtx)(next);
+      view.dispatch(exchange(view.state, parsed, (node) => source.write(node)));
+      source = new MarkdownSource(ctx, next);
+    },
+    type: (words: string) => view.dispatch(view.state.tr.insertText(words)),
+  };
+}
+
+const change = (text: string, ...changes: [string, string][]) =>
+  changes.reduce((result, [from, to]) => result.replace(from, to), text);
+
+test.each<[string, string, [string, string][]]>([
+  ['one block above', TEXT, [['First', '1st']]],
+  ['blocks on both sides', TEXT, [['First', '1st'], ['Fourth', '4th']]], // prettier-ignore
+  ['one block above a list', LIST, [['First', '1st']]],
+  ['a block and a list', LIST, [['First', '1st'], ['- two', '- 2']]], // prettier-ignore
+  ['a new block on both sides', LIST, [['First', 'New.\n\nFirst'], ['Fourth', 'New.\n\nFourth']]], // prettier-ignore
+  ['removed blocks', LIST, [['First one.\n\n', ''], ['Fourth four.\n\n', '']]], // prettier-ignore
+  ['a new block directly above', TEXT, [['Second', 'New.\n\nSecond']]],
+  ['the block of the cursor itself', LIST, [['First', '1st'], ['Second two', 'Second two too']]], // prettier-ignore
+])('the user goes on typing at the same place: %s', async (_, text, changes) => {
+  const { view, click, take, type, text: written } = await open(text);
+  click('Second two');
+  const other = change(text, ...changes);
+  take(other);
+  expect(written()).toBe(other);
+  expect(view.state.selection.$from.parent.textContent).toMatch(/^Second/);
+  type(' MINE');
+  expect(written()).toBe(other.replace('Second two', 'Second two MINE'));
+});
+
+test('a new empty paragraph with the cursor stays', async () => {
+  const { view, take, type, text } = await open(TEXT);
+  const { doc, schema, tr } = view.state;
+  const [paragraph] = schema.nodes.paragraph ? [schema.nodes.paragraph.create()] : [];
+  if (!paragraph) throw new Error('no paragraph');
+  tr.insert(doc.content.size, paragraph);
+  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, doc.content.size + 1)));
+  const other = change(TEXT, ['First', '1st'], ['Fourth', '4th']);
+  take(other);
+  type('A new paragraph.');
+  expect(text()).toBe(`${other}\nA new paragraph.\n`);
+});
+
+test.each([
+  ['everything goes', TEXT, ''],
+  ['the first text', '', TEXT],
+  ['another document', TEXT, '- a\n- b\n\n> c\n'],
+  ['front matter goes', `---\na: b\n---\n\n${TEXT}`, 'New.\n\n- a: b\n'],
+  ['front matter becomes a list below new text', '---\na: b\nc: d\n---\n', 'New.\n\na: b, c: d\n'],
+  ['front matter comes', TEXT, `---\na: b\n---\n\nNew.\n\n${TEXT}`],
+])('%s', async (_, before, after) => {
+  const { take, text } = await open(before);
+  take(after);
+  expect(text()).toBe(after);
+});

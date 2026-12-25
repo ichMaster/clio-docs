@@ -1,5 +1,7 @@
-import { Plugin, PluginKey } from '@milkdown/kit/prose/state';
+import { Plugin, PluginKey, type Transaction } from '@milkdown/kit/prose/state';
 import { type Decoration, DecorationSet, type EditorView } from '@milkdown/kit/prose/view';
+
+import { REMOVED } from './exchange';
 
 /** Something shown in the editor that is not part of the text. It moves with the text. */
 export class Layer {
@@ -27,7 +29,10 @@ export class Layer {
   }
 }
 
-/** Places at the beginning of blocks, by name. They move with the text. */
+/**
+ * Places at the beginning of blocks, by name. They move with the text. A block that is missing in a
+ * newer text of the server takes its names with it.
+ */
 export class Anchors {
   private readonly key = new PluginKey<ReadonlyMap<string, number>>();
 
@@ -39,7 +44,9 @@ export class Anchors {
         const next = transaction.getMeta(this.key) as ReadonlyMap<string, number> | undefined;
         if (next) return next;
         if (!transaction.docChanged) return places;
-        return new Map([...places].map(([name, at]) => [name, transaction.mapping.map(at)]));
+        const removed = (transaction.getMeta(REMOVED) as number[] | undefined) ?? [];
+        const left = [...places].filter(([, at]) => !removed.includes(at));
+        return new Map(left.map(([name, at]) => [name, moved(transaction, at)]));
       },
     },
   });
@@ -51,4 +58,14 @@ export class Anchors {
   put(view: EditorView, places: ReadonlyMap<string, number>): void {
     view.dispatch(view.state.tr.setMeta(this.key, places).setMeta('addToHistory', false));
   }
+}
+
+/** Where a block begins after the user's edit. */
+function moved({ before, doc, mapping }: Transaction, at: number): number {
+  const place = mapping.map(at);
+  const [block, now] = [before.nodeAt(at), doc.nodeAt(place)];
+  if (!block?.isTextblock || !now?.isTextblock || now.content.size > 0) return place;
+  // The Enter key at the beginning of a block makes an empty one before it. The text has moved on.
+  const next = place + now.nodeSize;
+  return block.content.size > 0 && doc.nodeAt(next)?.content.eq(block.content) ? next : place;
 }

@@ -168,6 +168,7 @@ class DocumentPage implements Page {
     this.saver.replace(document);
     editor.replace(document.text);
     this.saver.open(() => editor.text());
+    this.comments.replaced();
     void this.comments.load();
   }
 

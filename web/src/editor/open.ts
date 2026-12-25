@@ -8,6 +8,7 @@ import type { Root } from 'mdast';
 import { h } from '../dom';
 import { blocksOf } from './blocks';
 import { clicks } from './clicks';
+import { exchange } from './exchange';
 import { images } from './images';
 import { MarkdownSource } from './markdown';
 import { Anchors, Layer } from './marks';
@@ -101,12 +102,11 @@ export async function openEditor(text: string, edited: () => void): Promise<Open
     element,
     text: () => source.text(),
     replace(next) {
-      const { doc, tr } = view.state;
       const parsed = editor.ctx.get(parserCtx)(next);
-      const { from, to, nodes } = difference(doc, parsed);
+      const changes = exchange(view.state, parsed, (node) => source.write(node));
       isReplacing = true;
       try {
-        view.dispatch(tr.replaceWith(from, to, nodes).setMeta('addToHistory', false));
+        view.dispatch(changes.setMeta('addToHistory', false));
       } finally {
         isReplacing = false;
       }
@@ -176,28 +176,4 @@ function sameMarks(a: Decoration[], b: Decoration[]): boolean {
   const text = (marks: Decoration[]) =>
     marks.map(({ from, to, spec }) => `${from} ${to} ${JSON.stringify(spec)}`).sort();
   return JSON.stringify(text(a)) === JSON.stringify(text(b));
-}
-
-/** The blocks that have to be exchanged to make one document from another. */
-function difference(before: Node, after: Node): { from: number; to: number; nodes: Node[] } {
-  const [old, next] = [before.children, after.children];
-  const shorter = Math.min(old.length, next.length);
-  let start = 0;
-  while (start < shorter && isSame(old[start], next[start])) start++;
-  let end = 0;
-  while (end < shorter - start && isSame(old.at(-1 - end), next.at(-1 - end))) end++;
-  const size = (nodes: Node[]) => nodes.reduce((sum, node) => sum + node.nodeSize, 0);
-  return {
-    from: size(old.slice(0, start)),
-    to: size(old.slice(0, old.length - end)),
-    nodes: next.slice(start, next.length - end),
-  };
-}
-
-/** Milkdown gives headings an id after a text was read; it is not part of the text. */
-function isSame(a: Node | undefined, b: Node | undefined): boolean {
-  if (!a || !b) return false;
-  if (a.eq(b)) return true;
-  if (a.type.name !== 'heading' || b.type.name !== 'heading') return false;
-  return a.attrs.level === b.attrs.level && a.content.eq(b.content);
 }

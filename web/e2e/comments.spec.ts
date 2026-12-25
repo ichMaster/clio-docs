@@ -404,6 +404,77 @@ test('UC-3 a change from another device appears without moving the cursor', asyn
   expect((await read(page, id)).text).toBe(other.replace('The end. Mine', 'The end. Mine too'));
 });
 
+test('UC-3 the user goes on typing while several blocks change on another device', async ({
+  page,
+}) => {
+  const text = `${TEXT}\n- last\n`; // the editor adds an empty paragraph after a list
+  const id = await open(page, text);
+  await type(page, 'The second one is about something else.', ' Mine');
+  await expect(status(page)).toHaveText('Saved');
+  const { draft_revision } = await read(page, id);
+  const other = text
+    .replace('something else.', 'something else. Mine')
+    .replace('The first paragraph', 'The 1st paragraph')
+    .replace('The end.', 'The very end.');
+  await ask(page, 'PUT', `/api/documents/${id}/draft`, { text: other, draft_revision });
+  await expect(editor(page)).toContainText('The very end.');
+  await page.keyboard.type(' too');
+  await expect(status(page)).toHaveText('Saved');
+  expect((await read(page, id)).text).toBe(other.replace('else. Mine', 'else. Mine too'));
+});
+
+test('UC-4 a comment goes to the block that was chosen, whatever changes meanwhile', async ({
+  page,
+}) => {
+  const text = `${TEXT}\n- last\n`;
+  const id = await open(page, text);
+  const second = 'The second one is about something else.';
+  await number(page, 3).click();
+  const field = page.locator('#new-comment');
+  await field.fill('Shorter, please.');
+
+  // The user types a paragraph above it.
+  const start = { x: 1, y: 5 }; // in front of the first letter
+  await editor(page).getByText(second, { exact: true }).click({ position: start });
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.type('A new one.');
+  await expect(status(page)).toHaveText('Saved');
+  await expect(page.getByText('Comment on block 4', { exact: true })).toBeVisible();
+
+  // Another device changes a block above and one below, and removes the first one.
+  const now = await read(page, id);
+  const other = now.text
+    .replace('The first paragraph', 'The 1st paragraph')
+    .replace('The end.', 'The very end.')
+    .replace('# Plan\n\n', '');
+  const { draft_revision } = now;
+  await ask(page, 'PUT', `/api/documents/${id}/draft`, { text: other, draft_revision });
+  await expect(editor(page)).toContainText('The very end.');
+  await expect(page.getByText('Comment on block 3', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(card(page, 3)).toContainText('Shorter, please.');
+  const { comments } = await ask<CommentList>(page, 'GET', `/api/documents/${id}/comments`);
+  expect(comments[0]).toMatchObject({ block_index: 3, block_text: second });
+
+  // The chosen block itself is removed.
+  await number(page, 6).click();
+  await field.fill('And this?');
+  const last = await read(page, id);
+  await ask(page, 'PUT', `/api/documents/${id}/draft`, {
+    text: other.replace('The very end.\n\n', ''),
+    draft_revision: last.draft_revision,
+  });
+  await expect(
+    page.getByText('The block was deleted. Press the number of another one.'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await number(page, 1).click();
+  await expect(field).toHaveValue('And this?');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(card(page, 1)).toContainText('And this?');
+});
+
 test('UC-10 the list of proposals leads to each of them and follows the changes', async ({
   page,
 }) => {

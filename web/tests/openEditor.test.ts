@@ -81,7 +81,23 @@ test('names given to blocks follow them', async () => {
   editor.setAnchors(new Map([['first', 2], ['last', 4], ['none', 9]])); // prettier-ignore
   editor.replace(TEXT.replace('First', 'New.\n\nFirst'));
   expect(editor.anchors().get('last')).toBe(5);
+  expect(editor.anchors().get('first')).toBe(3);
   expect(editor.anchors().has('none')).toBe(false);
+});
+
+test('names stay with their blocks when a newer text of the server is shown', async () => {
+  const text = `${TEXT}\n- a\n- b\n`; // the editor adds an empty paragraph after a list
+  const editor = await open(text);
+  editor.setAnchors(new Map([['first', 2], ['list', 3], ['last', 5]])); // prettier-ignore
+  const next = text
+    .replace('Plan', 'Our plan')
+    .replace('- two', '- 2\n\nNew.')
+    .replace('First paragraph.\n\n', '');
+  editor.replace(next);
+  expect([...editor.anchors()]).toEqual([
+    ['list', 2],
+    ['last', 5],
+  ]);
 });
 
 test('what is shown at a block is not a part of the text', async () => {
