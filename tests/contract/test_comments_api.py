@@ -9,7 +9,7 @@ from server.config import Settings
 from server.database import Database
 from server.services.changes import Change
 from server.services.proposals import Proposals
-from tests.conftest import FakeClock
+from tests.conftest import PUBLIC_URL, FakeClock
 
 Propose = Callable[[dict, str, int], int]
 
@@ -195,6 +195,7 @@ def test_agent_tokens(signed_in: TestClient) -> None:
     item = created.json()
     token = item.pop("token")
     assert token.startswith("clio_") and len(token) > 40
+    assert item.pop("mcp_address") == f"{PUBLIC_URL}/mcp"
     assert item == {
         "id": item["id"],
         "name": "Claude Code",

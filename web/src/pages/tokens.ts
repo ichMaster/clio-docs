@@ -1,4 +1,4 @@
-import { type AgentToken, api, ApiFailure } from '../api';
+import { type AgentToken, api, ApiFailure, type NewToken } from '../api';
 import type { App } from '../app';
 import { formatDateTime } from '../dates';
 import { h } from '../dom';
@@ -52,9 +52,9 @@ export function agentTokens(app: App): HTMLElement {
       name.focus();
       return;
     }
-    const { token } = await api.createToken(value);
+    const token = await api.createToken(value);
     name.value = '';
-    showToken(value, token);
+    showToken(token);
     await load();
   }
 
@@ -100,13 +100,12 @@ export function agentTokens(app: App): HTMLElement {
   }
 
   /** The server gives a token only once, so it is on the page until the user leaves it. */
-  function showToken(of: string, token: string): void {
-    const address = `${location.origin}/mcp`;
+  function showToken({ name, token, mcp_address: address }: NewToken): void {
     const command =
       `claude mcp add --transport http clio-docs ${address} ` +
       `--header "Authorization: Bearer ${token}"`;
     created.replaceChildren(
-      h('b', {}, `Token “${of}” was created. Copy it now: it will not be shown again.`),
+      h('b', {}, `Token “${name}” was created. Copy it now: it will not be shown again.`),
       h(
         'dl',
         {},

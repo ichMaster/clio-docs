@@ -47,6 +47,14 @@ def test_d0_1_10_signing_in_at_the_home_address(app: FastAPI) -> None:
     assert home.get("/api/session").status_code == 401
 
 
+def test_an_agent_gets_the_public_address_also_here(app: FastAPI) -> None:
+    # The MCP server refuses requests for the home address.
+    home = open_browser(app, HOME_URL)
+    home.post("/api/login", json={"password": PASSWORD})
+    created = home.post("/api/agent-tokens", json={"name": "Claude Code"}).json()
+    assert created["mcp_address"] == f"{PUBLIC_URL}/mcp"
+
+
 def test_d0_1_10_the_public_address_still_needs_https(app: FastAPI) -> None:
     response = open_browser(app, PUBLIC_URL).post("/api/login", json={"password": PASSWORD})
     cookie = SimpleCookie(response.headers["set-cookie"])["__Host-clio_session"]

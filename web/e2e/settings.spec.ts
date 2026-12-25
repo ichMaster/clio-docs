@@ -199,3 +199,24 @@ test('UC-9 a token is shown once, works for an agent and can be revoked', async 
   await expect(row).toHaveCount(0);
   expect(await list()).toBe(401);
 });
+
+test('UC-9 an agent gets the public address, whatever address the user has opened', async ({
+  page,
+}) => {
+  await page.goto('/settings');
+  await signIn(page);
+  await page.route('**/api/agent-tokens', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const response = await route.fetch();
+    const token = (await response.json()) as object;
+    const mcp_address = 'https://docs.example.com/mcp';
+    await route.fulfill({ response, json: { ...token, mcp_address } });
+  });
+  await page.getByLabel('Name of the new token').fill('Claude Code');
+  await page.getByRole('button', { name: 'Create token' }).click();
+  await expect(page.locator('code')).toHaveText([
+    /^clio_/,
+    'https://docs.example.com/mcp',
+    /clio-docs https:\/\/docs\.example\.com\/mcp --header/,
+  ]);
+});

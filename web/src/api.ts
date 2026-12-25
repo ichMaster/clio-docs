@@ -162,6 +162,12 @@ export interface AgentToken {
   last_used_at: string | null;
 }
 
+/** The only answer with the token itself. */
+export interface NewToken extends AgentToken {
+  token: string;
+  mcp_address: string;
+}
+
 export type Kind = 'folder' | 'document';
 
 export interface TrashItem {
@@ -252,7 +258,7 @@ export const api = {
 
   tokens: () => request('GET', '/api/agent-tokens') as Promise<AgentToken[]>,
   createToken: (name: string) =>
-    request('POST', '/api/agent-tokens', { name }) as Promise<AgentToken & { token: string }>,
+    request('POST', '/api/agent-tokens', { name }) as Promise<NewToken>,
   revokeToken: (id: number) => request('DELETE', `/api/agent-tokens/${id}`),
 
   document: (id: number) => request('GET', `/api/documents/${id}`) as Promise<DocumentText>,

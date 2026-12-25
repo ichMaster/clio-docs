@@ -71,7 +71,7 @@ def create_app(
     app.include_router(session_router(SignIn(settings.password_hash, clock), sessions))
     app.include_router(library_router(library, texts, Export(database), clock))
     app.include_router(comments_router(comments, proposals))
-    app.include_router(tokens_router(tokens))
+    app.include_router(tokens_router(tokens, f"{settings.public_url}{MCP_PATH}"))
     app.include_router(events_router(database.events, sessions))
     app.state.events = database.events
     # The MCP application checks the tokens itself. It gets only its own addresses: mounted at "/"

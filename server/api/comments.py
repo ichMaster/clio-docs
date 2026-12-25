@@ -132,6 +132,7 @@ class NewToken(BaseModel):
 
 class NewTokenResponse(TokenResponse):
     token: str
+    mcp_address: str
 
 
 def comments_router(comments: Comments, proposals: Proposals) -> APIRouter:
@@ -177,7 +178,7 @@ def comments_router(comments: Comments, proposals: Proposals) -> APIRouter:
     return router
 
 
-def tokens_router(tokens: AgentTokens) -> APIRouter:
+def tokens_router(tokens: AgentTokens, mcp_address: str) -> APIRouter:
     router = APIRouter(prefix="/api/agent-tokens")
 
     @router.get("")
@@ -193,6 +194,7 @@ def tokens_router(tokens: AgentTokens) -> APIRouter:
             created_at=item.created_at,
             last_used_at=item.last_used_at,
             token=token,
+            mcp_address=mcp_address,
         )
 
     @router.delete("/{token_id}", status_code=204)

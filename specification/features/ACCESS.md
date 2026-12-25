@@ -147,7 +147,7 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 | `GET /api/chat/messages` | The conversation, newest page first |
 | `POST /api/chat/messages` | Send a message: `text`, `document_ids`. Queues Tiro |
 | `GET /api/agent-tokens` | The valid tokens: name, time of creation and of the last use; never the tokens themselves |
-| `POST /api/agent-tokens` | Create a token: `name`. The only response that contains the token. `409` with `name_taken` |
+| `POST /api/agent-tokens` | Create a token: `name`. The only response that contains the token, with the address for the agent, `mcp_address`. It is always the public one, because `/mcp` refuses the home address. `409` with `name_taken` |
 | `DELETE /api/agent-tokens/{id}` | Revoke |
 | `GET /api/events` | The SSE stream |
 
