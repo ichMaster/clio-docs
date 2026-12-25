@@ -80,9 +80,17 @@ class Maintenance:
         self._backup_dir.mkdir(parents=True, exist_ok=True)
         # A copy that was interrupted must not look like a backup.
         unfinished = backup.with_suffix(".unfinished")
-        unfinished.unlink(missing_ok=True)
-        self._database.copy_to(unfinished)
-        unfinished.chmod(0o600)
-        unfinished.rename(backup)
+        self._remove_unfinished()  # of a service that was killed
+        try:
+            unfinished.touch(0o600)  # SQLite writes into an empty file and keeps its permissions
+            self._database.copy_to(unfinished)
+            unfinished.rename(backup)
+        finally:
+            # On a full disk the space is needed for the library itself.
+            self._remove_unfinished()
         for old in sorted(self._backup_dir.glob("clio-????-??-??.db"))[:-KEPT_BACKUPS]:
             old.unlink()
+
+    def _remove_unfinished(self) -> None:
+        for file in self._backup_dir.glob("clio-*.unfinished*"):  # with the journal of SQLite
+            file.unlink()

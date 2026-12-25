@@ -35,7 +35,7 @@ select = ["B", "E", "F", "I", "SIM", "UP"]
 testpaths = ["tests"]
 pythonpath = ["."]
 # Four processes: many tests wait for programs that they start, not for the processor.
-addopts = "--strict-markers --numprocesses=4"
+addopts = "--strict-markers --numprocesses=4 --dist=worksteal"
 # A test that hangs prints where it waits and ends the run, instead of waiting for ever.
 faulthandler_timeout = 120
 faulthandler_exit_on_timeout = true

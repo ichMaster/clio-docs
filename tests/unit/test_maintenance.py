@@ -99,6 +99,45 @@ def test_an_interrupted_backup_is_not_taken_for_a_backup(
     assert [path.name for path in backup_dir.iterdir()] == ["clio-2027-01-01.db"]
 
 
+def test_a_backup_that_cannot_be_written_leaves_nothing_on_the_disk(
+    service: Service, database: Database, backup_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full_disk(path: Path) -> None:
+        path.write_text("a part of the library")
+        path.with_name(f"{path.name}-journal").write_text("a part of the library")
+        raise OSError("no space left on device")
+
+    monkeypatch.setattr(database, "copy_to", full_disk)
+    service.daily.tick()
+    assert list(backup_dir.iterdir()) == []
+
+
+def test_what_a_stopped_service_left_is_removed_on_another_day(
+    service: Service, backup_dir: Path
+) -> None:
+    backup_dir.mkdir(parents=True)
+    for name in ("clio-2026-12-31.unfinished", "clio-2026-12-31.unfinished-journal"):
+        (backup_dir / name).write_text("half a file")
+    service.daily.tick()
+    assert [path.name for path in backup_dir.iterdir()] == ["clio-2027-01-01.db"]
+
+
+def test_nobody_else_can_read_a_backup_while_it_is_written(
+    service: Service, database: Database, backup_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    modes: list[int] = []
+    copy_to = database.copy_to
+
+    def watched(path: Path) -> None:
+        modes.append(path.stat().st_mode & 0o777)
+        copy_to(path)
+        modes.append(path.stat().st_mode & 0o777)
+
+    monkeypatch.setattr(database, "copy_to", watched)
+    service.daily.tick()
+    assert modes == [0o600, 0o600]
+
+
 def test_the_service_finishes_a_step_that_has_begun_before_it_stops(
     settings: Settings, web_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
