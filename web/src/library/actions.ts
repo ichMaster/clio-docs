@@ -66,6 +66,7 @@ export async function moveToTrash(app: App, kind: Kind, item: Item, next?: strin
   }
   await app.attempt(async () => {
     await api.delete(kind, item.id);
+    if (kind === 'document') app.savers.forget(item.id);
     if (next === undefined) await app.refresh();
     else app.go(next);
   });

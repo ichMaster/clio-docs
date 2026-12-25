@@ -13,13 +13,14 @@ import {
 } from '../library/actions';
 import { draggable } from '../library/drag';
 import { nameOfFile, nameOfText, readMarkdown } from '../library/importing';
+import { menu } from '../library/menu';
 import { renameInPlace } from '../library/rename';
 import { contents, countDocuments, pathTo } from '../library/tree';
 
 export function libraryPage(app: App, folderId: number | null): Page {
   const path = pathTo(app.tree, folderId);
   const folder = path.at(-1);
-  if (folderId !== null && !folder) return missing();
+  if (folderId !== null && !folder) return missingPage('Folder');
 
   const { folders, documents } = contents(app.tree, folderId);
   const now = Date.now();
@@ -76,15 +77,17 @@ export function libraryPage(app: App, folderId: number | null): Page {
   return { title: folder?.name ?? 'Library', element };
 }
 
-function missing(): Page {
+/** For an address that leads to nothing. */
+export function missingPage(kind: 'Folder' | 'Document'): Page {
+  const title = `${kind} not found`;
   const element = h(
     'div',
     { class: 'page' },
-    h('h1', { tabindex: '-1' }, 'Folder not found'),
-    h('p', {}, 'It was deleted, or the address is wrong. Deleted folders are in the trash.'),
+    h('h1', { tabindex: '-1' }, title),
+    h('p', {}, 'It was deleted, or the address is wrong. Deleted items are in the trash.'),
     h('a', { href: '/' }, 'Open the library'),
   );
-  return { title: 'Folder not found', element };
+  return { title, element };
 }
 
 function breadcrumbs(path: Folder[]): HTMLElement {
@@ -150,40 +153,6 @@ function folderActions(app: App, folder: Folder, heading: HTMLElement): HTMLElem
       'danger',
     ],
   ]);
-}
-
-type MenuItem = readonly [text: string, action: (() => void) | string, kind?: string];
-
-/** A button that opens a list of actions. An action is a function or the address of a download. */
-function menu(label: string, items: MenuItem[]): HTMLElement {
-  const button = h('summary', { class: 'button', 'aria-label': label }, 'Actions');
-  const element = h(
-    'details',
-    { class: 'menu' },
-    button,
-    h(
-      'div',
-      { class: 'menu-items' },
-      ...items.map(([text, action, kind = '']) =>
-        typeof action === 'string'
-          ? h('a', { href: action, download: true, class: kind }, text)
-          : h('button', { type: 'button', class: kind, onclick: action }, text),
-      ),
-    ),
-  );
-  const close = () => (element.open = false);
-  element.addEventListener('click', (event) => {
-    if ((event.target as Element).closest('.menu-items')) close();
-  });
-  element.addEventListener('focusout', (event) => {
-    if (!element.contains(event.relatedTarget as Node | null)) close();
-  });
-  element.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !element.open) return;
-    close();
-    button.focus();
-  });
-  return element;
 }
 
 function importPanel(app: App, folder: Folder | undefined): HTMLElement {

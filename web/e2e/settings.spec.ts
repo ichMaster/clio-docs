@@ -135,6 +135,15 @@ test('nothing is wider than the screen, and controls on a phone are large enough
     await expect(page.getByRole('heading', { name })).toBeVisible();
     await checkSizes();
   }
+  await page.getByRole('main').getByRole('button', { name: 'New document' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('A document with a long name '.repeat(5));
+  await page.keyboard.press('Enter');
+  await page.locator('.ProseMirror').fill(`${'word '.repeat(50)}${'long'.repeat(50)}`);
+  await checkSizes();
+  await page.getByRole('link', { name: 'History' }).click();
+  await page.getByRole('button', { name: /^Version 2/ }).click();
+  await expect(page.locator('.diff')).toBeVisible();
+  await checkSizes();
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('row', { name: 'This device' })).toBeVisible();
   await checkSizes();

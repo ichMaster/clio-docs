@@ -11,7 +11,7 @@ const FRONT_MATTER =
  * remark-frontmatter looks for its end in every text that starts with a `---` line. When there is
  * none, it takes the rest of the text for paragraphs: lists, quotes and footnotes are lost.
  */
-function onlyRealFrontMatter(this: Processor): void {
+export function onlyRealFrontMatter(this: Processor): void {
   const data = this.data();
   const parse = this.parser as unknown as (text: string, file: unknown) => Root;
   this.parser = (text, file) => {

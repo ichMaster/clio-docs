@@ -2,6 +2,7 @@ import type { Tree } from './api';
 import type { App } from './app';
 import { type Address, pathOf } from './address';
 import { h } from './dom';
+import type { Saver } from './editor/saver';
 import { move, newDocument } from './library/actions';
 import { draggable, dropTarget } from './library/drag';
 import { contents } from './library/tree';
@@ -21,6 +22,7 @@ export class Shell {
   readonly element: HTMLElement;
   private readonly navigation = h('nav', { 'aria-label': 'Main navigation' });
   private readonly notice = h('p', { role: 'alert', class: 'notice' });
+  private readonly unsaved = h('p', { role: 'status', class: 'notice' });
   private readonly main = h('main');
 
   constructor(private readonly app: App) {
@@ -30,11 +32,21 @@ export class Shell {
   show(address: Address, path: string, page: HTMLElement): void {
     this.notify('');
     this.showNavigation(address, path);
-    this.main.replaceChildren(this.notice, page);
+    // A page that stays keeps its cursor and its place on the screen.
+    if (page.parentElement !== this.main) {
+      this.main.replaceChildren(this.notice, this.unsaved, page);
+    }
   }
 
   notify(text: string): void {
     this.notice.textContent = text;
+  }
+
+  /** Name the documents with text that the server does not have yet. */
+  showUnsaved(savers: Saver[]): void {
+    const links = savers.map(({ id, name }) => h('a', { href: pathOf.document(id) }, name));
+    const list = links.flatMap((link, i) => (i === 0 ? [link] : [', ', link]));
+    this.unsaved.replaceChildren(...(links.length > 0 ? ['Not saved yet: ', ...list] : []));
   }
 
   private showNavigation(address: Address, path: string): void {

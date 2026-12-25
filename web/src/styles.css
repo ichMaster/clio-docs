@@ -11,6 +11,7 @@
   --chosen: #d3dce6;
   --table-head: #f4f6f8;
   --notice: #e2ecfa;
+  --delete-ground: #fce9dc;
 
   font-family: 'Golos Text Variable', 'Segoe UI', system-ui, sans-serif;
   color: var(--text);
@@ -40,7 +41,8 @@ p {
 }
 
 /* A page's heading gets the focus after navigation, for screen readers; it is not a control. */
-h1:focus {
+h1:focus,
+h2:focus {
   outline: none;
 }
 
@@ -80,6 +82,13 @@ button:disabled {
 button.primary {
   border: 0;
   background: var(--text);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+button.accept {
+  border: 0;
+  background: var(--insert);
   color: #ffffff;
   font-weight: 600;
 }
@@ -352,16 +361,16 @@ nav .bottom {
   line-height: 19px;
 }
 
-tbody th a {
+.page tbody th a {
   color: inherit;
   text-decoration: none;
 }
 
-tbody th a:hover {
+.page tbody th a:hover {
   text-decoration: underline;
 }
 
-tbody th a.folder {
+.page tbody th a.folder {
   font-weight: 600;
 }
 
@@ -548,60 +557,520 @@ dialog .field input {
   display: none;
 }
 
-table {
+.page table {
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 6px;
   border-spacing: 0;
 }
 
-th,
-td {
+.page th,
+.page td {
   padding: 10px 13px;
   text-align: left;
   overflow-wrap: anywhere;
 }
 
-thead th {
+.page thead th {
   padding: 8px 13px;
   background: var(--table-head);
   font-size: 13px;
   font-weight: 600;
 }
 
-thead th:first-child {
+.page thead th:first-child {
   width: 45%;
   border-top-left-radius: 6px;
 }
 
-thead th:last-child {
+.page thead th:last-child {
   border-top-right-radius: 6px;
 }
 
-tbody th {
+.page tbody th {
   font-weight: 500;
 }
 
-tbody :is(th, td) {
+.page tbody :is(th, td) {
   border-top: 1px solid var(--line);
 }
 
-td:has(button, summary) {
+.page td:has(button, summary) {
   padding-block: 6px;
 }
 
-td.buttons {
+.page td.buttons {
   display: table-cell;
 }
 
-td.buttons button + button {
+.page td.buttons button + button {
   margin-left: 6px;
 }
 
-td button {
+.page td button {
   height: 32px;
   padding: 0 12px;
   white-space: nowrap;
+}
+
+/* A document */
+
+.document > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 9px 20px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.document h1[tabindex] {
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.document > header :is(button, .button, summary) {
+  height: 32px;
+  padding: 0 11px;
+  font-weight: 500;
+}
+
+.document > header > .button {
+  margin-left: auto;
+  color: inherit;
+}
+
+.document > header .folder {
+  display: none;
+}
+
+.document > header .menu {
+  margin-left: -8px;
+}
+
+.document > header .button + button {
+  margin-left: -8px;
+}
+
+.document .content {
+  max-width: 860px;
+  padding: 22px 32px 28px 62px;
+}
+
+.conflict {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.conflict h2 {
+  font-size: 18px;
+  line-height: 26px;
+}
+
+.conflict .buttons {
+  justify-content: flex-start;
+}
+
+/* The text of a document, in the editor and in comparisons */
+
+.markdown,
+.markdown .ProseMirror {
+  font-size: 15px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.markdown .ProseMirror {
+  min-height: 60vh;
+  outline: none;
+}
+
+.markdown .ProseMirror:has(> p:only-child > .ProseMirror-trailingBreak:only-child)::before {
+  content: 'Write here';
+  position: absolute;
+  color: var(--secondary);
+  pointer-events: none;
+}
+
+.markdown :where(h1, h2, h3, h4, h5, h6, p, ul, ol, dl, dd, pre, blockquote) {
+  margin: 0;
+}
+
+.markdown :is(.ProseMirror, blockquote, dd, ins, del) > * + *,
+.markdown > * + * {
+  margin-top: 14px;
+}
+
+.markdown h1 {
+  font-size: 25px;
+  line-height: 32px;
+}
+
+.markdown h2 {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+}
+
+.markdown :is(h3, h4, h5, h6) {
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.markdown :is(.ProseMirror, ins, del) > * + :is(h1, h2),
+.markdown > * + :is(h1, h2) {
+  margin-top: 22px;
+}
+
+.markdown :is(ul, ol) {
+  padding-left: 24px;
+}
+
+.markdown ul {
+  list-style: disc;
+}
+
+.markdown ul ul {
+  list-style: circle;
+}
+
+.markdown ol {
+  list-style: decimal;
+}
+
+.markdown li > * + *,
+.markdown li + li {
+  margin-top: 5px;
+}
+
+.markdown li[data-item-type='task'] {
+  position: relative;
+  list-style: none;
+}
+
+/* The box is part of the item, so that a click on it can be told from a click on the text. */
+.markdown li[data-item-type='task']::before {
+  content: '';
+  position: absolute;
+  left: -24px;
+  top: 4px;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--field-line);
+  border-radius: 4px;
+}
+
+.markdown .ProseMirror li[data-item-type='task']::before {
+  cursor: pointer;
+}
+
+.markdown li[data-item-type='task'][data-checked='true']::before {
+  content: '✓';
+  border-color: var(--text);
+  background: var(--text);
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 14px;
+  text-align: center;
+}
+
+.markdown code,
+.markdown [data-type='html'] {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--table-head);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+
+.markdown pre {
+  padding: 10px 13px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--table-head);
+  font-size: 13px;
+  line-height: 21px;
+  white-space: pre-wrap;
+}
+
+.markdown pre code {
+  padding: 0;
+  background: none;
+}
+
+.markdown blockquote {
+  padding-left: 14px;
+  border-left: 3px solid var(--line);
+  color: var(--secondary);
+}
+
+.markdown hr {
+  width: 100%;
+  height: 0;
+  margin-bottom: 0;
+  border: 0;
+  border-top: 1px solid var(--button-line);
+}
+
+.markdown dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 10px;
+  font-size: 14px;
+}
+
+.markdown .image {
+  color: var(--secondary);
+  font-size: 13px;
+}
+
+.markdown .link {
+  text-decoration: underline dotted;
+}
+
+/* A block, so that a table wider than the text scrolls by itself. */
+.markdown table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-spacing: 0;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.markdown :is(th, td) {
+  min-width: 60px;
+  padding: 6px 10px;
+  border: solid var(--line);
+  border-width: 0 1px 1px 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.markdown :is(th, td):first-child {
+  border-left-width: 1px;
+}
+
+.markdown tr:first-child > * {
+  border-top-width: 1px;
+}
+
+.markdown th {
+  background: var(--table-head);
+  font-weight: 600;
+}
+
+/* Comparisons */
+
+.diff {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.diff :is(ins, del) {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.diff ins {
+  background: var(--notice);
+}
+
+.diff del {
+  background: var(--delete-ground);
+}
+
+.diff :not(code) > del + ins:not(.block) {
+  margin-left: 3px;
+}
+
+.diff .block {
+  display: block;
+  padding: 4px 8px;
+  margin-inline: -8px;
+  border-radius: 5px;
+}
+
+.diff pre :is(ins, del) {
+  display: block;
+  margin-inline: -13px;
+  padding-inline: 13px;
+}
+
+.diff .legend,
+.diff .switch,
+.diff .note {
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.diff .switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.diff .switch button {
+  height: 28px;
+  padding: 0 9px;
+  color: var(--text);
+}
+
+.diff .switch button[aria-pressed='true'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: #ffffff;
+}
+
+.diff .more {
+  height: auto;
+  padding: 6px 12px;
+  border-color: var(--line);
+  background: var(--table-head);
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.diff .address {
+  font-size: 13px;
+}
+
+/* Version history */
+
+.history {
+  min-height: 100dvh;
+  display: flex;
+  align-items: stretch;
+}
+
+.history .list {
+  flex: 0 0 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 14px;
+  border-right: 1px solid var(--line);
+  background: #f8f9fb;
+}
+
+.history .list > :is(a, h1) {
+  align-self: flex-start;
+  margin: 0 8px;
+}
+
+.history h1 {
+  font-size: 20px;
+  line-height: 28px;
+  overflow-wrap: anywhere;
+}
+
+.versions {
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  list-style: none;
+}
+
+.versions > li > button {
+  width: 100%;
+  height: auto;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  padding: 9px 10px;
+  border-color: transparent;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.versions > li > button > b {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.versions > li > button > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.versions > li > button[aria-expanded='true'] {
+  border-color: var(--text);
+  background: var(--panel);
+}
+
+.version {
+  flex: 1;
+  min-width: 0;
+  max-width: 820px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 18px 32px 40px;
+}
+
+.version header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.version header h2 {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.version header > :last-child {
+  margin-left: auto;
+}
+
+.version select {
+  width: auto;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--field-line);
+  border-radius: 5px;
+  background: var(--panel);
+}
+
+.version > dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 5px 14px;
+}
+
+.version > dl dt {
+  color: var(--secondary);
+}
+
+.version > dl dd {
+  margin: 0;
+}
+
+.message {
+  padding: 11px 14px;
+  border-radius: 6px;
+  background: var(--notice);
 }
 
 /* Phone: controls are at least 44 × 44 points, and 16px keeps iOS from zooming into the field. */
@@ -733,7 +1202,7 @@ td button {
     border-top: 1px solid var(--line);
   }
 
-  tbody th a {
+  .page tbody th a {
     min-height: 44px;
     display: flex;
     align-items: center;
@@ -767,18 +1236,18 @@ td button {
     align-items: stretch;
   }
 
-  table,
-  tbody {
+  .page table,
+  .page tbody {
     display: block;
     border: 0;
   }
 
-  thead {
+  .page thead {
     position: absolute;
     clip-path: inset(50%);
   }
 
-  tbody tr {
+  .page tbody tr {
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: center;
@@ -787,45 +1256,152 @@ td button {
     border-top: 1px solid var(--line);
   }
 
-  tbody :is(th, td) {
+  .page tbody :is(th, td) {
     padding: 0;
     border: 0;
   }
 
-  tbody td:nth-child(2) {
+  .page tbody td:nth-child(2) {
     grid-row: 2;
     color: var(--secondary);
     font-size: 14px;
     line-height: 20px;
   }
 
-  tbody td:last-child {
+  .page tbody td:last-child {
     grid-column: 2;
     grid-row: 1 / 3;
   }
 
-  .trash tbody td:nth-child(2) {
+  .page .trash tbody td:nth-child(2) {
     grid-row: 2;
   }
 
-  .trash tbody td:nth-child(2)::before {
+  .page .trash tbody td:nth-child(2)::before {
     content: 'Was in: ';
   }
 
-  .trash tbody td:nth-child(3) {
+  .page .trash tbody td:nth-child(3) {
     grid-row: 3;
     color: var(--secondary);
     font-size: 14px;
     line-height: 20px;
   }
 
-  .trash tbody td:nth-child(3)::before {
+  .page .trash tbody td:nth-child(3)::before {
     content: 'Removed ';
   }
 
-  .trash tbody td:last-child {
+  .page .trash tbody td:last-child {
     grid-column: 1 / -1;
     grid-row: 4;
     margin-top: 8px;
+  }
+  .page :is(button, .button),
+  .markdown,
+  .markdown .ProseMirror {
+    font-size: 16px;
+  }
+
+  .document > header {
+    gap: 0 10px;
+    padding: 4px 16px 8px;
+    font-size: 14px;
+  }
+
+  .document > header .folder {
+    flex: 1 0 100%;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  .document h1[tabindex] {
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  .document > header [role='status'] {
+    margin-right: auto;
+  }
+
+  .document > header > .button {
+    margin-left: 0;
+  }
+
+  .document > header .button + button {
+    margin-left: 0;
+  }
+
+  .document > header .menu {
+    margin-left: 0;
+  }
+
+  .document > header h1 {
+    flex: 1 0 100%;
+  }
+
+  .document .content {
+    padding: 18px 16px;
+  }
+
+  .markdown h1 {
+    font-size: 23px;
+    line-height: 30px;
+  }
+
+  .shell :is(.document, .history) :is(button, .button, summary):not(.more, .switch button) {
+    min-height: 44px;
+    border-radius: 7px;
+  }
+
+  .diff .switch button,
+  .diff .more {
+    min-height: 44px;
+  }
+
+  .history {
+    display: block;
+  }
+
+  .history .list {
+    padding: 6px 0 0;
+    border: 0;
+    background: none;
+  }
+
+  .history .list > :is(a, h1) {
+    margin: 0 16px;
+  }
+
+  .history .list > a {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  .versions {
+    gap: 0;
+  }
+
+  .versions > li {
+    border-top: 1px solid var(--line);
+  }
+
+  .versions > li > button {
+    min-height: 68px;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 0;
+    font-size: 14px;
+  }
+
+  .version {
+    gap: 14px;
+    padding: 2px 16px 16px;
+  }
+
+  .version header > button {
+    width: 100%;
   }
 }

@@ -1,11 +1,15 @@
 import '@fontsource-variable/golos-text/wght.css';
+import '@milkdown/kit/prose/view/style/prosemirror.css';
 import './styles.css';
 
 import { type Address, readAddress } from './address';
 import { api, ApiFailure, type Tree } from './api';
 import type { App, Page } from './app';
 import { h } from './dom';
-import { libraryPage } from './pages/library';
+import { Savers } from './editor/saver';
+import { documentPage } from './pages/document';
+import { historyPage } from './pages/history';
+import { libraryPage, missingPage } from './pages/library';
 import { settingsPage } from './pages/settings';
 import { signInPage } from './pages/signIn';
 import { trashPage } from './pages/trash';
@@ -20,10 +24,13 @@ let page: Page | undefined;
 /** Counts the pages that were asked for, so that a late answer cannot replace a newer page. */
 let turn = 0;
 
+const savers = new Savers(api, () => showUnsaved());
+
 const app: App = {
   get tree() {
     return tree;
   },
+  savers,
   go(path) {
     history.pushState(null, '', path);
     void open();
@@ -52,8 +59,17 @@ function show(title: string, content: HTMLElement): void {
 }
 
 function leavePage(): void {
-  page?.leave?.();
+  const left = page;
   page = undefined;
+  left?.leave?.();
+}
+
+/** Text that waits for a connection or a decision while its document is not open. */
+function showUnsaved(): void {
+  const waiting = savers.all.filter(({ state, watch }) => {
+    return !watch && (state.kind === 'failed' || state.kind === 'conflict');
+  });
+  shell.showUnsaved(waiting);
 }
 
 function showSignIn(): void {
@@ -71,20 +87,29 @@ function showNoAnswer(code: string): void {
   show('', h('main', { class: 'page' }, h('p', { role: 'alert' }, errorText(code)), again));
 }
 
+function showMissing(): void {
+  const missing = missingPage('Document');
+  shell.show(readAddress(location.pathname), location.pathname, missing.element);
+  show(missing.title, shell.element);
+}
+
 /** Show the page of the current address, or the sign-in page when this device is signed out. */
 async function open({ isSamePage = false } = {}): Promise<void> {
   const mine = ++turn;
+  const kept = isSamePage && page?.refresh ? page : undefined;
   if (!isSamePage) leavePage();
   let next: Page;
   try {
     const answer = await api.tree();
     if (mine !== turn) return;
     tree = answer;
-    next = await makePage(readAddress(location.pathname));
+    kept?.refresh?.();
+    next = kept ?? (await makePage(readAddress(location.pathname)));
   } catch (failure) {
     if (!(failure instanceof ApiFailure)) throw failure;
     if (mine !== turn) return;
     if (failure.code === 'not_signed_in') showSignIn();
+    else if (failure.code === 'not_found') showMissing();
     else showNoAnswer(failure.code);
     return;
   }
@@ -92,11 +117,13 @@ async function open({ isSamePage = false } = {}): Promise<void> {
     next.leave?.();
     return;
   }
-  leavePage();
+  if (next !== page) leavePage();
   page = next;
   shell.show(readAddress(location.pathname), location.pathname, next.element);
   show(next.title, shell.element);
-  if (!isSamePage) root.querySelector<HTMLElement>('main h1')?.focus();
+  if (isSamePage) return;
+  if (page.focus) page.focus();
+  else root.querySelector<HTMLElement>('main h1')?.focus();
 }
 
 function makePage(address: Address): Page | Promise<Page> {
@@ -108,13 +135,15 @@ function makePage(address: Address): Page | Promise<Page> {
     case 'settings':
       return settingsPage(app);
     case 'document':
+      return documentPage(app, address.document);
     case 'history':
-      return libraryPage(app, null);
+      return historyPage(app, address.document);
   }
 }
 
 root.addEventListener('click', (event) => {
   const link = (event.target as Element).closest('a');
+  if (event.defaultPrevented || link?.target === '_blank') return;
   const newTab = event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
   if (!link || link.origin !== location.origin || link.hasAttribute('download') || newTab) return;
   event.preventDefault();
@@ -123,5 +152,18 @@ root.addEventListener('click', (event) => {
   void open();
 });
 window.addEventListener('popstate', () => void open());
+
+window.addEventListener('online', () => {
+  for (const saver of savers.all) if (saver.state.kind === 'failed') void saver.save();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') return;
+  // A phone can end the page at any time after this.
+  for (const saver of savers.all) if (saver.state.kind === 'saving') void saver.save();
+});
+window.addEventListener('pagehide', () => savers.all.forEach((saver) => saver.closing()));
+window.addEventListener('beforeunload', (event) => {
+  if (savers.all.some((saver) => saver.isAtRisk)) event.preventDefault();
+});
 
 void open();

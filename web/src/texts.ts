@@ -1,4 +1,6 @@
+import type { Version } from './api';
 import { formatTime } from './dates';
+import type { SaveState } from './editor/saver';
 
 // The server sends codes; the texts for the user are only here.
 const ERRORS: Record<string, string> = {
@@ -21,4 +23,41 @@ export function tooManyAttemptsText(retryAfter: number, now: number, timeZone?: 
   const minute = 60_000;
   const next = Math.ceil((now + retryAfter * 1000) / minute) * minute;
   return `Too many wrong passwords. You can try again at ${formatTime(next, timeZone)}.`;
+}
+
+const NOT_SAVED: Record<string, string> = {
+  no_answer: 'no connection',
+  not_signed_in: 'this device is signed out',
+  not_found: 'the document was deleted',
+  invalid_request: 'the text is too long',
+};
+
+/** The state of a document's text, for its header. */
+export function saveText(state: SaveState): string {
+  switch (state.kind) {
+    case 'saved':
+      return 'Saved';
+    case 'saving':
+      return 'Saving…';
+    case 'conflict':
+      return 'Not saved: changed on another device';
+    case 'failed':
+      return `Not saved: ${NOT_SAVED[state.code] ?? 'Clio Docs has a problem'}`;
+  }
+}
+
+const REASONS: Record<string, string> = {
+  created: 'Document created',
+  imported: 'Imported',
+  saved: 'Saved by hand',
+  left: 'After leaving the document',
+  idle: 'After five minutes without typing',
+  conflict: 'Kept when the document was changed on two devices',
+  before_restore: 'Before another version was restored',
+};
+
+/** Why a version was created. */
+export function reasonText({ reason, restored_number }: Version): string {
+  if (reason === 'restored') return `Restored version ${restored_number}`;
+  return REASONS[reason] ?? reason;
 }
