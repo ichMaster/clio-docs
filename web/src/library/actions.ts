@@ -2,7 +2,7 @@ import { api, type Kind, type Tree } from '../api';
 import type { App } from '../app';
 import { pathOf } from '../address';
 import { askName, askPlace, confirm } from './dialogs';
-import { countDocuments } from './tree';
+import { countDocuments, pathTo } from './tree';
 
 export function documents(count: number): string {
   return count === 1 ? '1 document' : `${count} documents`;
@@ -65,11 +65,37 @@ export async function moveToTrash(app: App, kind: Kind, item: Item, next?: strin
     if (!isConfirmed) return;
   }
   await app.attempt(async () => {
+    const names = await unsaved(app, kind, item.id);
+    if (names.length > 0) {
+      const text = names.map((name) => `“${name}”`).join(', ');
+      app.notify(
+        `${text} ${names.length === 1 ? 'has' : 'have'} text that is not saved yet, so ` +
+          `${kind === 'folder' ? 'the folder' : 'it'} was not moved to the trash.`,
+      );
+      return;
+    }
     await api.delete(kind, item.id);
     if (kind === 'document') app.savers.forget(item.id);
     if (next === undefined) await app.refresh();
     else app.go(next);
   });
+}
+
+/** Send the text that only this page has, and name the documents that still have some. */
+async function unsaved(app: App, kind: Kind, id: number): Promise<string[]> {
+  const waiting = app.savers.all.filter((saver) => {
+    if (!saver.isPending) return false;
+    if (kind === 'document') return saver.id === id;
+    const folders = pathTo(app.tree, placeOf(app.tree, 'document', saver.id));
+    return folders.some((folder) => folder.id === id);
+  });
+  const left = await Promise.all(
+    waiting.map(async (saver) => {
+      const isSaved = saver.state.kind !== 'conflict' && (await saver.save('left'));
+      return isSaved ? [] : [saver.name];
+    }),
+  );
+  return left.flat();
 }
 
 function placeOf(tree: Tree, kind: Kind, id: number): number | null {

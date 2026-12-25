@@ -137,6 +137,41 @@ test('D0.2.4 unsaved text is kept while another page is open', async ({ page, co
   expect((await read(page, id)).text).toBe('one A\n');
 });
 
+test('a document with unsaved text is not moved to the trash', async ({ page }) => {
+  const id = await open(page, 'one\n');
+  const inFolder = await ask<{ id: number }>(page, 'POST', '/api/folders', {
+    name: 'Notes',
+    parent_id: null,
+  });
+  await ask(page, 'PATCH', `/api/documents/${id}`, { folder_id: inFolder.id });
+  await page.goto(`/d/${id}`);
+  const requests = '**/api/documents/*/{draft,versions}';
+  await page.route(requests, (route) => route.abort());
+  await type(page, 'one', ' UNSAVED');
+  await expect(status(page)).toHaveText('Not saved: no connection');
+  const refusal = page.getByText('“Concept” has text that is not saved yet, so');
+  const toTrash = async (name: string) => {
+    await page.getByLabel(`Actions: ${name}`).click();
+    await page.getByRole('main').getByRole('button', { name: 'Move to trash' }).click();
+  };
+  await toTrash('Concept');
+  await expect(refusal).toBeVisible();
+  await expect(editor(page)).toHaveText('one UNSAVED');
+
+  await leave(page);
+  await toTrash('Notes');
+  await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).click();
+  await expect(refusal).toBeVisible();
+
+  await page.unroute(requests);
+  await toTrash('Notes');
+  await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).click();
+  await expect(page.getByText('No documents yet.')).toBeVisible();
+  await expect(page.getByText('Not saved yet')).toHaveCount(0);
+  await ask(page, 'POST', `/api/trash/folder/${inFolder.id}/recover`);
+  expect((await read(page, id)).text).toBe('one UNSAVED\n');
+});
+
 test('D0.2.5 after a change on another device the user chooses the text', async ({ page }) => {
   const id = await open(page, 'one two three\n\nrest\n');
   const change = async (text: string) => {

@@ -200,7 +200,7 @@ class DocumentPage implements Page {
 
   private async moveToTrash(): Promise<void> {
     const item = { id: this.document.id, name: this.title };
-    if (!(await this.saver.save('left'))) return;
+    await this.saver.save('left');
     await moveToTrash(this.app, 'document', item, pathOf.folder(this.item?.folder_id ?? null));
   }
 
