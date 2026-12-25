@@ -13,14 +13,28 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
 });
 
+const row = (page: Page, name: string) =>
+  page.getByRole('main').getByRole('row').filter({ hasText: name });
+
+// Every helper waits for its result: until then the page is about to be replaced by the next one.
+
 async function create(page: Page, kind: 'folder' | 'document', name: string): Promise<void> {
   await page.getByRole('button', { name: `New ${kind}` }).click();
   await page.getByLabel('Name', { exact: true }).fill(name);
   await page.keyboard.press('Enter');
+  if (kind === 'folder') await expect(row(page, name)).toBeVisible();
+  else await expect(page).toHaveURL(/\/d\/\d+$/);
 }
 
-const row = (page: Page, name: string) =>
-  page.getByRole('main').getByRole('row').filter({ hasText: name });
+async function openFolder(page: Page, name: string): Promise<void> {
+  await row(page, name).getByRole('link').click();
+  await expect(page.getByRole('heading', { name })).toBeFocused();
+}
+
+async function openTrash(page: Page): Promise<void> {
+  await page.getByRole('link', { name: 'Trash' }).click();
+  await expect(page.getByRole('heading', { name: 'Trash' })).toBeVisible();
+}
 
 async function act(page: Page, name: string, action: string): Promise<void> {
   await page.getByLabel(`Actions: ${name}`).click();
@@ -37,10 +51,8 @@ async function importFile(page: Page, name: string, buffer: Buffer): Promise<voi
 test('UC-2 folders and documents are created, renamed, moved and deleted', async ({ page }) => {
   await create(page, 'folder', 'Notes');
   await create(page, 'folder', 'Plans');
-  await row(page, 'Notes').getByRole('link').click();
-  await expect(page.getByRole('heading', { name: 'Notes' })).toBeFocused();
+  await openFolder(page, 'Notes');
   await create(page, 'document', 'First');
-  await expect(page).toHaveURL(/\/d\/\d+$/);
   await page.goBack();
   await expect(row(page, 'First')).toBeVisible();
 
@@ -64,13 +76,13 @@ test('UC-2 folders and documents are created, renamed, moved and deleted', async
   await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).click();
   await expect(row(page, 'Plans')).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Trash' }).click();
+  await openTrash(page);
   await expect(row(page, 'Plans')).toContainText('folder, 1 document');
   await expect(row(page, 'Plans')).toContainText('in 30 days');
   await page.getByRole('button', { name: 'Restore: Plans' }).click();
   await expect(page.getByText('The trash is empty.')).toBeVisible();
   await page.goto('/');
-  await row(page, 'Plans').getByRole('link').click();
+  await openFolder(page, 'Plans');
   await expect(row(page, 'Renamed')).toBeVisible();
 });
 
@@ -92,7 +104,7 @@ test('UC-2 an item is removed for good only after a question', async ({ page }) 
     await page.getByRole('dialog').getByRole('button', { name: 'Move to trash' }).click();
     await expect(row(page, name)).toHaveCount(0);
   }
-  await page.getByRole('link', { name: 'Trash' }).click();
+  await openTrash(page);
   await page.getByRole('button', { name: 'Delete: One' }).click();
   await expect(page.getByRole('dialog')).toContainText('This cannot be undone.');
   await page.getByRole('button', { name: 'Delete permanently' }).click();
@@ -136,7 +148,7 @@ test('D0.2.3 an imported file is downloaded without a change', async ({ page }) 
 
 test('UC-12 several files and pasted text go to the open folder', async ({ page }) => {
   await create(page, 'folder', 'Notes');
-  await row(page, 'Notes').getByRole('link').click();
+  await openFolder(page, 'Notes');
   await page.getByRole('button', { name: 'Import Markdown' }).click();
   await page
     .getByLabel('Choose one or more .md files')

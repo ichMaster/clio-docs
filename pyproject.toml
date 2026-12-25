@@ -16,6 +16,7 @@ dependencies = [
 dev = [
     "httpx2==2.18.2",
     "pytest==9.2.0",
+    "pytest-xdist==3.9.0",
     "pyyaml==6.0.5",
     "ruff==0.17.8",
 ]
@@ -33,7 +34,8 @@ select = ["B", "E", "F", "I", "SIM", "UP"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "--strict-markers"
+# Four processes: many tests wait for programs that they start, not for the processor.
+addopts = "--strict-markers --numprocesses=4"
 # A test that hangs prints where it waits and ends the run, instead of waiting for ever.
 faulthandler_timeout = 120
 faulthandler_exit_on_timeout = true
