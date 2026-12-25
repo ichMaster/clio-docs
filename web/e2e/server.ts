@@ -5,7 +5,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { test as base } from '@playwright/test';
+import { expect, type Page, test as base } from '@playwright/test';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const PYTHON = path.join(ROOT, '.venv/bin/python');
@@ -46,7 +46,8 @@ export class Service {
   }
 
   async run(): Promise<void> {
-    const child = spawn(PYTHON, ['-m', 'server', '--port', String(this.port)], {
+    // As in the container: the client's address comes from X-Forwarded-For.
+    const child = spawn(PYTHON, ['-m', 'server', '--behind-proxy', '--port', String(this.port)], {
       cwd: ROOT,
       env: {
         PATH: process.env.PATH,
@@ -86,6 +87,21 @@ export class Service {
   }
 }
 
+/** Collect the errors of the page's scripts and everything the Content-Security-Policy blocked. */
+export function watch(page: Page): string[] {
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(String(error)));
+  page.on('console', (message) => {
+    if (message.text().includes('Content Security Policy')) problems.push(message.text());
+  });
+  return problems;
+}
+
+export async function signIn(page: Page, password = PASSWORD): Promise<void> {
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
 export const test = base.extend<{ service: Service }>({
   service: async ({}, use) => {
     const service = await Service.start();
@@ -95,6 +111,11 @@ export const test = base.extend<{ service: Service }>({
   baseURL: async ({ service }, use) => {
     await use(service.url);
   },
+  page: async ({ page }, use) => {
+    const problems = watch(page);
+    await use(page);
+    expect(problems).toEqual([]);
+  },
 });
 
-export { expect } from '@playwright/test';
+export { expect };

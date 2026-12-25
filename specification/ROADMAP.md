@@ -84,10 +84,10 @@ Stand up the repository, the gates and CI before the first feature, then the sma
 **DoD:**
 - [ ] D0.1.1 The container starts with only the variables listed in [ARCHITECTURE.md](ARCHITECTURE.md#configuration-and-secrets), and `/health` answers.
 - [x] D0.1.2 Without a session, every `/api/*` address except `POST /api/login` returns `401`. The test takes the addresses from the application itself, so new ones are included automatically.
-- [ ] D0.1.3 The right password opens the library. After five wrong passwords, the next attempt from the same address gets `429`, while another address can still sign in.
+- [x] D0.1.3 The right password opens the library. After five wrong passwords, the next attempt from the same address gets `429`, while another address can still sign in.
 - [ ] D0.1.4 The session survives a container restart. A device signed out from another one has to enter the password again.
 - [x] D0.1.5 A request that changes data gets `403` when its `Origin` header is missing or belongs to another site.
-- [ ] D0.1.6 All interface texts and dates are in English, also in a browser set to Ukrainian.
+- [x] D0.1.6 All interface texts and dates are in English, also in a browser set to Ukrainian.
 - [x] D0.1.7 All commands in `CLAUDE.md` §Gates succeed on a fresh copy of the repository.
 - [x] D0.1.8 GitHub Actions runs all checks on every push. The run fails when a test fails and when a ticked DoD item has no test; both are tried on a separate branch.
 - [ ] D0.1.9 **Manual (owner):** the deployed service opens over HTTPS on a computer and on a phone and accepts the password.

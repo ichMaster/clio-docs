@@ -51,7 +51,7 @@ Facts that are easy to get wrong:
 
 **Out of prototype scope.** Do not build these unless asked: the semantic tree and link graph (`[[document]]` links may already appear in document text), real-time collaborative editing, permissions and roles, attachments and images, full-text or semantic search, and import/sync connectors. The planned sync design, for later: one-way periodic sync from sources such as Notion, git repositories and local files; incoming changes become new versions; when both sides changed, the sync reports a merge conflict and the user merges by hand, and neither side is overwritten.
 
-## Intended stack and layout (not yet created)
+## Stack and layout
 
 One FastAPI process (one uvicorn worker) hosts the REST API, SSE, the MCP server and the agent queue; the Claude Agent SDK starts Tiro as a `claude` subprocess that connects back to `/mcp` over HTTP. Storage is one SQLite file. One TypeScript interface with Milkdown serves the browser, phones and the pywebview Mac app. The folders are listed in ARCHITECTURE.md §Stack and repository layout.
 
@@ -73,8 +73,10 @@ Before the first run: `uv sync`, `npm --prefix web ci`, `npm --prefix web exec -
 
 - One server test: `uv run pytest tests/unit/test_gates.py -k d0_1_7`.
 - One interface test: `npm --prefix web test -- tests/dates.test.ts -t "D0.1.6"`.
-- One browser test: `npm --prefix web run e2e -- pages.spec.ts -g "the page opens"`.
+- One browser test: `npm --prefix web run e2e -- sign-in.spec.ts -g "D0.1.3" --project phone`.
 - Correct the formatting: `uv run ruff format . && npm --prefix web run format`.
+
+To run the application, build the interface with `npm --prefix web run build`, make a password hash with `uv run python -m server.hash_password`, and start `uv run python -m server` with `CLIO_PUBLIC_URL=http://127.0.0.1:8220`, `CLIO_DATA_DIR=.data` and the printed `CLIO_PASSWORD_HASH`. While working on the interface, also run `npm --prefix web run dev` and set `CLIO_PUBLIC_URL=http://127.0.0.1:5177`, the address of that development server.
 
 CI (`.github/workflows/ci.yml`) runs the same gates on every push, builds the Docker image and requests `/health`. The gates never call Claude and need no network or secret. `tools/check_container.sh <image>` checks a built image. The **Live** checks have a separate command, recorded here in v0.4; it uses the owner's Claude subscription.
 

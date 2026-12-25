@@ -1,0 +1,102 @@
+import type { Browser, Page } from '@playwright/test';
+
+import { expect, signIn, test } from './server';
+
+const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_2 like Mac OS X) Version/19.2 Safari/604.1';
+
+/** A second device: its own cookies and its own name in the list. */
+async function openPhone(browser: Browser, baseURL: string | undefined): Promise<Page> {
+  const context = await browser.newContext({ baseURL, userAgent: PHONE });
+  const page = await context.newPage();
+  await page.goto('/');
+  await signIn(page);
+  await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
+  return page;
+}
+
+async function openSettings(page: Page): Promise<void> {
+  await page.goto('/');
+  await signIn(page);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeFocused();
+}
+
+test('D0.1.4 the session survives a restart of the service', async ({ page, service }) => {
+  await openSettings(page);
+  await service.restart();
+  await page.reload();
+  await expect(page.getByRole('row', { name: 'This device' })).toBeVisible();
+});
+
+test('D0.1.4 a device signed out from another one has to enter the password again', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const phone = await openPhone(browser, baseURL);
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Sign out: iPhone, Safari' }).click();
+  await expect(page.getByRole('status')).toHaveText('iPhone, Safari is signed out.');
+  await expect(page.getByRole('button', { name: /^Sign out: / })).toHaveCount(1);
+
+  await phone.getByRole('link', { name: 'Settings' }).click();
+  await expect(phone.getByLabel('Password')).toBeVisible();
+  await phone.reload();
+  await expect(phone.getByLabel('Password')).toBeVisible();
+  await phone.context().close();
+});
+
+test('signing out on this device', async ({ page }) => {
+  await openSettings(page);
+  await page.getByRole('button', { name: /^Sign out: .*This device$/ }).click();
+  await expect(page.getByLabel('Password')).toBeFocused();
+  await page.goBack();
+  await expect(page.getByLabel('Password')).toBeVisible();
+});
+
+test('signing out on all devices', async ({ page, browser, baseURL }) => {
+  const phone = await openPhone(browser, baseURL);
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Sign out on all devices' }).click();
+  await expect(page.getByLabel('Password')).toBeVisible();
+  await phone.reload();
+  await expect(phone.getByLabel('Password')).toBeVisible();
+  await phone.context().close();
+});
+
+test('a failed request says so, and the list stays', async ({ page, service }) => {
+  await openSettings(page);
+  await expect(page.getByRole('row', { name: 'This device' })).toBeVisible();
+  await service.stop();
+  await page.getByRole('button', { name: 'Sign out on all devices' }).click();
+  await expect(page.getByRole('alert')).toContainText('does not answer');
+  await expect(page.getByRole('row', { name: 'This device' })).toBeVisible();
+  await page.getByRole('link', { name: 'Library' }).click();
+  await service.run();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
+});
+
+test('nothing is wider than the screen, and controls on a phone are large enough', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/');
+  const checkSizes = async () => {
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(0);
+    if (!isMobile) return;
+    for (const control of await page.locator('button, input, a').all()) {
+      const box = await control.boundingBox();
+      expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    }
+  };
+  await expect(page.getByLabel('Password')).toBeVisible();
+  await checkSizes();
+  await signIn(page);
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('row', { name: 'This device' })).toBeVisible();
+  await checkSizes();
+});

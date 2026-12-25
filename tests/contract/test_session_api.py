@@ -73,7 +73,7 @@ def test_the_cookie_is_renewed_while_the_device_is_used(
     assert "max-age=2592000" in signed_in.get("/api/session").headers["set-cookie"].lower()
 
 
-def test_wrong_passwords(browser: Browser) -> None:
+def test_d0_1_3_wrong_passwords_delay_only_their_own_address(browser: Browser) -> None:
     home, other = browser("100.64.0.1"), browser("100.64.0.2")
     for _ in range(5):
         response = home.post("/api/login", json={"password": "wrong"})
@@ -118,7 +118,7 @@ def test_the_list_of_devices(browser: Browser, clock: FakeClock) -> None:
     ]
 
 
-def test_signing_out(browser: Browser, clock: FakeClock) -> None:
+def test_d0_1_4_a_session_that_was_ended_stops_working(browser: Browser, clock: FakeClock) -> None:
     devices = [browser() for _ in range(4)]
     for device in devices:
         device.post("/api/login", json={"password": PASSWORD})

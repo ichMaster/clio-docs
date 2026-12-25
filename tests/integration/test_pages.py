@@ -36,7 +36,9 @@ def test_the_api_description_is_switched_off(client: TestClient, address: str) -
     assert client.get(address).status_code == 404
 
 
-def test_a_session_survives_a_restart(settings: Settings, web_dir: Path, clock: FakeClock) -> None:
+def test_d0_1_4_a_session_survives_a_restart(
+    settings: Settings, web_dir: Path, clock: FakeClock
+) -> None:
     cookies = {}
     for is_first_start in (True, False):
         app = create_app(settings, web_dir, clock)

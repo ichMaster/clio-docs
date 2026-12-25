@@ -229,3 +229,6 @@ test-results/
 
 # macOS
 .DS_Store
+
+# The library of a local run
+.data/

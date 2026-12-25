@@ -8,5 +8,8 @@ export default defineConfig({
   retries: 0,
   reporter: 'list',
   use: { trace: 'retain-on-failure' },
-  projects: [{ name: 'computer', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'computer', use: { ...devices['Desktop Chrome'] } },
+    { name: 'phone', use: { ...devices['Pixel 7'] } },
+  ],
 });
