@@ -58,6 +58,13 @@ if [ ! -f clio.env ]; then
   echo "deploy: ~/clio-docs/clio.env is missing, see docs/DEPLOY.md" >&2
   exit 1
 fi
+# Before version 28, Docker let the local network reach a port published on 127.0.0.1. A device there
+# could then write its own X-Forwarded-For and try any number of passwords.
+docker_version="$(docker version --format '{{.Server.Version}}')"
+if [ "${docker_version%%.*}" -lt 28 ]; then
+  echo "deploy: Docker $docker_version is too old, version 28 or newer is needed" >&2
+  exit 1
+fi
 if [ "$dry_run" = yes ]; then
   echo "deploy: --dry-run: nothing was changed; $tag would be pulled and started"
   exit 0

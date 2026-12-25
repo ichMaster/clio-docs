@@ -12,7 +12,8 @@ SCRIPT = ROOT / "deploy" / "deploy.sh"
 COMMANDS = {
     "ssh": 'shift; cd "$SERVER_HOME" && HOME="$SERVER_HOME" exec bash -c "$*"',
     "scp": 'cp "$2" "$SERVER_HOME/${3#*:}"',
-    "docker": """echo "${CLIO_IMAGE_TAG:-$(sed -n 's/^CLIO_IMAGE_TAG=//p' .env)} $*" >> "$LOG"
+    "docker": """[ "$1" != version ] || { echo "${DOCKER_VERSION:-28.0.0}"; exit; }
+echo "${CLIO_IMAGE_TAG:-$(sed -n 's/^CLIO_IMAGE_TAG=//p' .env)} $*" >> "$LOG"
 case "$*" in
   *pull\\ --quiet) exit "${PULL_FAILS:-0}" ;;
   compose\\ up*) exit "${UP_FAILS:-0}" ;;
@@ -141,6 +142,17 @@ def test_a_container_that_does_not_start_is_a_failure(server: Server) -> None:
     assert "to go back: deploy/deploy.sh sha-1111111" in result.stderr
     assert (server.folder / "working-tags").read_text() == "sha-1111111\n"
     assert "rmi" not in server.log.read_text()
+
+
+@pytest.mark.parametrize("version", ["27.5.1", "9.0.0"])
+def test_d0_1_10_an_old_docker_would_open_the_port_of_the_proxy(
+    server: Server, version: str
+) -> None:
+    server.prepare()
+    result = server.deploy("v0.1.0", DOCKER_VERSION=version)
+    assert result.returncode == 1
+    assert f"Docker {version} is too old" in result.stderr
+    assert (server.tag, server.compose, server.log.read_text()) == ("sha-1111111", "old", "")
 
 
 def test_without_its_configuration_nothing_is_started(server: Server) -> None:

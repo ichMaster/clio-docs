@@ -17,7 +17,7 @@ In the examples, replace `server.example.ts.net` with the server's name in Tails
 
 ## First deployment
 
-You need Docker with the compose plugin and Tailscale on the server, and an SSH key that lets your computer in. The user on the server must have the id 1000 (`id -u`), because the container writes to `data/` with that id. The image is public, like this repository, so the server needs no sign-in to download it.
+You need Docker 28 or newer with the compose plugin and Tailscale on the server, and an SSH key that lets your computer in. The user on the server must have the id 1000 (`id -u`), because the container writes to `data/` with that id. An older Docker lets the home network reach the port that is meant only for Tailscale Serve, so the script refuses it. The image is public, like this repository, so the server needs no sign-in to download it.
 
 1. **Make the password hash.** On the server:
 
