@@ -184,7 +184,7 @@ export class Saver {
         this.failures = 0;
       } catch (failure) {
         if (!(failure instanceof ApiFailure)) throw failure;
-        this.failed(failure, text);
+        this.failed(failure);
         return;
       }
     }
@@ -192,12 +192,12 @@ export class Saver {
     this.show({ kind: this.timer === undefined ? 'saved' : 'saving' });
   }
 
-  private failed({ code, fields }: ApiFailure, text: string): void {
+  private failed({ code, fields }: ApiFailure): void {
     this.isAsked = false;
     if (code === 'document_changed') {
-      this.close();
+      this.close(); // with what was typed since the request was sent
       this.stopWaiting();
-      this.show({ kind: 'conflict', mine: text, other: fields.document as DocumentText });
+      this.show({ kind: 'conflict', mine: this.kept, other: fields.document as DocumentText });
       return;
     }
     if (!REFUSED.includes(code)) {

@@ -230,6 +230,22 @@ describe('D0.2.5 after a change on another device', () => {
     expect(saver.state.kind).toBe('saved');
   });
 
+  test('what was typed while the request was on its way belongs to my text', async () => {
+    saver.keepOther();
+    saver.open(() => text);
+    server.change({ text: 'other again', draft_revision: server.revision });
+    let answer = () => {};
+    server.gate = new Promise((resolve) => (answer = resolve));
+    type('first');
+    await vi.advanceTimersByTimeAsync(1_000);
+    type('first SECOND');
+    answer();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(saver.state).toMatchObject({ kind: 'conflict', mine: 'first SECOND' });
+    await saver.keepMine();
+    expect(server.text).toBe('first SECOND');
+  });
+
   test('a third text leads to the question again', async () => {
     server.change({ text: 'third', draft_revision: 2 });
     await saver.keepMine();
