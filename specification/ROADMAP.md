@@ -346,5 +346,3 @@ These capabilities are outside the prototype by decision. The conditions come fr
 | Permissions and roles | Together with other users |
 
 Synchronization goes only from the source into Clio Docs, and changes arrive as new versions. If a document changed on both sides, neither text is overwritten: the user sees where they differ and merges them.
-
-Synchronization goes only from the source into Clio Docs, and changes arrive as new versions. If a document changed on both sides, neither text is overwritten: the user sees where they differ and merges them.
