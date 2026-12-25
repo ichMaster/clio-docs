@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { type Editor, editorViewCtx, parserCtx } from '@milkdown/kit/core';
 import { TextSelection } from '@milkdown/kit/prose/state';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 
 import { exchange } from '../src/editor/exchange';
 import { MarkdownSource } from '../src/editor/markdown';
@@ -76,6 +76,47 @@ test('a new empty paragraph with the cursor stays', async () => {
   take(other);
   type('A new paragraph.');
   expect(text()).toBe(`${other}\nA new paragraph.\n`);
+});
+
+const SHORT_ROWS = '| A | B |\n|---|---|\n| one |\n| two |';
+const STYLES = '1. a\n1. b\n\n~~~\ncode\n~~~\n\nSee [site][1].\n\n[1]: https://example.com';
+
+describe.each([
+  ['rows with too few cells', SHORT_ROWS],
+  ['a row with too few cells', '| A | B |\n|---|---|\n| one | 1 |\n| two |'],
+  ['a row with too many cells', '| A |\n|---|\n| one | 1 |'],
+  ['only the head', '| A | B |\n|---|---|'],
+  ['a table in a list', '- a\n\n  | A | B |\n  |---|---|\n  | one |'],
+])('%s', (_, table) => {
+  const before = `Intro.\n\n${STYLES}\n\nA table comes.\n`;
+  const after = `Intro.\n\n${STYLES}\n\n${table}\n`;
+
+  test('a table from another device does not change the text', async () => {
+    const { click, take, type, text } = await open(before);
+    take(after);
+    expect(text()).toBe(after);
+    click('Intro.');
+    type(' Mine.');
+    expect(text()).toBe(after.replace('Intro.', 'Intro. Mine.'));
+  });
+
+  test('an edit in the table changes nothing else', async () => {
+    const { click, type, text } = await open(after);
+    click('A');
+    type('x');
+    expect(text()).toBe(after.replace('| A', '| Ax'));
+  });
+});
+
+test('the words of a short row stay in their column', async () => {
+  const { view, click, type } = await open(SHORT_ROWS);
+  click('one');
+  type('x');
+  const cells: string[] = [];
+  view.state.doc.descendants((node) => {
+    if (node.type.name === 'table_cell') cells.push(node.textContent);
+  });
+  expect(cells).toEqual(['onex', '', 'two', '']);
 });
 
 test.each([

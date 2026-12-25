@@ -108,7 +108,8 @@ Without protection, one corrected word would fill the diff with formatting, and 
 2. **An edited block changes as little as possible.** The text to save is a three-way merge of the source, what Milkdown wrote before the edit and what it writes now, first by lines and then by words. List marks, numbering, padding of tables and fences therefore stay as typed. The result is parsed again; if it does not give the same document, the whole block is taken from Milkdown. An edited list beside another one gets other marks, because two lists with the same marks would become one. If the edit would still reach into the blocks beside it, Milkdown writes these blocks too, and no others.
 3. **`[[document]]` links stay as typed.** By default Milkdown writes `\[\[document]]`. Replacing the `text` handler in `remarkStringifyOptionsCtx` prevents this.
 4. **Front matter is kept.** Without the `frontmatter` plugin, a `---` block at the start of a file turns into a horizontal rule and a heading. With the plugin the test file was unchanged.
-5. **Opening a document never saves it.** A draft is sent only after the user changes something.
+5. **Short table rows are filled while the text is read.** Markdown allows a row with fewer cells than the head; the editor's table plugin adds the missing ones later, some at the wrong end of the row, and the document is then not the one of the text any more. An unedited row keeps its source text.
+6. **Opening a document never saves it.** A draft is sent only after the user changes something.
 
 Milkdown 7.27 has an option that keeps source text, `preserveSourceCtx`. It was tried on the sample documents and not used: inside an edited block it renumbers lists and loses the padding of tables, and it removes link definitions when a paragraph with a reference is edited.
 

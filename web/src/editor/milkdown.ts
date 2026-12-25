@@ -15,6 +15,7 @@ import { gfm, remarkGFMPlugin } from '@milkdown/kit/preset/gfm';
 import type { Nodes } from 'mdast';
 
 import { frontMatterCheck } from './frontMatter';
+import { fullTables } from './fullTables';
 
 /** Take back what the writer adds to typed text although it is not needed. */
 function asTyped(text: string, { before, after }: { before: string; after: string }): string {
@@ -73,6 +74,7 @@ export function milkdown(root: HTMLElement, text: string, plugins: MilkdownPlugi
       .use(gfm)
       .use(frontmatter)
       .use(frontMatterCheck)
+      .use(fullTables)
       .use(history)
       .use(clipboard)
       .use(trailing)
