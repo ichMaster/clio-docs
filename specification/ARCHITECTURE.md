@@ -52,7 +52,7 @@ Three rules hold the design together:
 - **Service functions.** The rules of the product: folders, documents, versions, comments, proposals, chat. They know nothing about HTTP or MCP.
 - **REST API.** Thin handlers over the service functions for the signed-in user (v0.1). See [ACCESS.md](features/ACCESS.md#rest-api).
 - **MCP server.** Six tools over the same service functions, at `/mcp`, for Tiro and external agents (v0.3). See [ACCESS.md](features/ACCESS.md#mcp).
-- **Event stream.** One SSE connection per browser that says what changed (v0.3). See [Live updates](#live-updates).
+- **Event stream.** One SSE connection per page on the screen that says what changed (v0.3). See [Live updates](#live-updates).
 - **Agent queue and Tiro.** The queue starts Tiro as a `claude` subprocess for every new comment (v0.4) and every chat message (v0.5). See [Agent queue](#agent-queue) and [Tiro](#tiro).
 - **Web interface.** One TypeScript application with the Milkdown editor for the browser, the phone and the Mac app (from v0.1; phone layout and Mac app in v0.6). See [Web interface](#web-interface).
 - **Storage.** One SQLite file with full text snapshots of versions (from v0.1). See [Data model](#data-model).
@@ -219,7 +219,7 @@ Document text can contain instructions addressed to an agent, for example in pas
 
 ## Live updates
 
-The browser opens one SSE connection. Events carry identifiers, not document text; the interface then requests what it needs through REST. Parts of Tiro's chat answer are the exception and are sent directly.
+Every page on the screen has one SSE connection. Events carry identifiers, not document text; the interface then requests what it needs through REST. Parts of Tiro's chat answer are the exception and are sent directly.
 
 An event is announced inside the transaction that makes the change (`server/events.py`) and sent after the commit, so a change that was undone sends nothing, and the browser never reads the state from before. The stream begins with `ready`. The interface then reloads what is open, after the first connection and after every later one, so the server does not store past events.
 
@@ -237,7 +237,7 @@ One TypeScript application serves all three clients, with a responsive layout fo
 
 **Review in the document.** The changes of a proposal take the place of the changed blocks only after the user chooses "Review", and for one proposal at a time, so a new proposal never replaces a paragraph in which the user is typing. Accepting saves the text first. If the changes would then look different from those on the screen, they are shown again and nothing is accepted.
 
-**Live updates.** `web/src/events.ts` keeps one connection to `/api/events`. The browser opens a lost connection again by itself; the page does it after a refusal, when the network returns, and when it was hidden for more than 30 seconds. An event only leads to reading again what is open. A newer text exchanges only the blocks that differ, so the cursor stays where it is; the library waits until the user has finished renaming, dragging or choosing.
+**Live updates.** `web/src/events.ts` keeps one connection to `/api/events`. The browser opens a lost connection again by itself; the page does it after a refusal and when the network returns. A hidden page has no connection: over HTTP/1.1 a browser opens at most six to one address, so six hidden pages would leave none for any request. Shown again, the page reads everything once more. An event only leads to reading again what is open. A newer text exchanges only the blocks that differ, so the cursor stays where it is; the library waits until the user has finished renaming, dragging or choosing.
 
 **Language.** The interface is in English only (A11). The server returns codes, not messages, and the interface turns them into texts. Dates use the browser's `Intl` functions with the fixed locale `en-GB`, so they stay in English in a browser set to another language.
 

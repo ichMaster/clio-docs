@@ -15,13 +15,18 @@ const NAMES: Change['name'][] = [
   'proposal.changed',
 ];
 const PAUSE = 5_000; // before the next attempt after the server refused the connection
-const LONG = 30_000; // a page hidden for longer can have lost its connection without a sign
 
-/** The event stream of the server. It is opened again after every loss. */
+/**
+ * The event stream of the server. It is opened again after every loss.
+ *
+ * Only a page on the screen has it. Without HTTPS a browser opens at most six connections to one
+ * address, so the streams of six hidden pages would leave none for any request. `ready` makes the
+ * page read everything again when it is shown.
+ */
 export class LiveUpdates {
+  private isWanted = false;
   private source: EventSource | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private hiddenSince: number | undefined;
 
   /**
    * `isSignedIn` is asked when the server refuses the connection. It says whether to try again, and
@@ -31,18 +36,30 @@ export class LiveUpdates {
     private readonly changed: (change: Change) => void,
     private readonly isSignedIn: () => Promise<boolean>,
   ) {
-    window.addEventListener('online', () => this.renew());
+    // The connection can have been lost without a sign.
+    window.addEventListener('online', () => {
+      this.close();
+      this.open();
+    });
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
-        this.hiddenSince = Date.now();
-      } else if (Date.now() - (this.hiddenSince ?? Date.now()) > LONG) {
-        this.renew();
-      }
+      if (document.visibilityState === 'visible') this.open();
+      else this.close();
     });
   }
 
   start(): void {
-    if (this.source || this.timer) return;
+    this.isWanted = true;
+    this.open();
+  }
+
+  stop(): void {
+    this.isWanted = false;
+    this.close();
+  }
+
+  private open(): void {
+    const isShown = document.visibilityState === 'visible';
+    if (!this.isWanted || !isShown || this.source || this.timer) return;
     const source = new EventSource('/api/events');
     this.source = source;
     for (const name of NAMES) {
@@ -58,24 +75,18 @@ export class LiveUpdates {
     });
   }
 
-  stop(): void {
+  private close(): void {
     clearTimeout(this.timer);
     this.timer = undefined;
     this.source?.close();
     this.source = undefined;
   }
 
-  private renew(): void {
-    if (!this.source && !this.timer) return;
-    this.stop();
-    this.start();
-  }
-
   private async again(): Promise<void> {
     const { timer } = this;
     const isSignedIn = await this.isSignedIn();
-    if (this.timer !== timer) return; // stopped or renewed in the meantime
+    if (this.timer !== timer) return; // closed or opened anew in the meantime
     this.timer = undefined;
-    if (isSignedIn) this.start();
+    if (isSignedIn) this.open();
   }
 }

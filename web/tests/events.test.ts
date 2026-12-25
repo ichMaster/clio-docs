@@ -46,6 +46,7 @@ beforeEach(() => {
 
 afterEach(() => {
   live.stop();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -87,18 +88,32 @@ test('D0.3.9 without a session it is not opened again before the user signs in',
   expect(open()).toBe(1);
 });
 
-test('D0.3.9 a page that was hidden for long, or a returned network, renews the connection', () => {
+test('D0.3.9 only a page that is on the screen has a connection', async () => {
+  // Over HTTP/1.1 a browser opens six connections to one address, for all its pages together.
+  look('hidden');
   live.start();
-  look('hidden');
-  vi.advanceTimersByTime(10_000);
-  look('visible');
-  expect(Source.all).toHaveLength(1);
-  look('hidden');
-  vi.advanceTimersByTime(31_000);
-  look('visible');
-  expect(Source.all).toHaveLength(2);
   window.dispatchEvent(new Event('online'));
-  expect(Source.all).toHaveLength(3);
+  expect(open()).toBe(0);
+  look('visible');
+  expect(open()).toBe(1);
+  look('hidden');
+  expect(open()).toBe(0);
+  look('visible');
+  expect(open()).toBe(1);
+
+  Source.all.at(-1)?.refuse();
+  look('hidden');
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(open()).toBe(0);
+  live.stop();
+  look('visible');
+  expect(open()).toBe(0);
+});
+
+test('D0.3.9 the connection is made anew when the network returns', () => {
+  live.start();
+  window.dispatchEvent(new Event('online'));
+  expect(Source.all).toHaveLength(2);
   expect(open()).toBe(1);
 });
 
