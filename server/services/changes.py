@@ -36,6 +36,7 @@ class Conflict:
 
     current: str
     proposed: str
+    block: int  # in the current text: where it is, or after which it was
 
 
 @dataclass(frozen=True)
@@ -164,7 +165,11 @@ def merge(base: str, current: str, proposed: str) -> Merge:
     return Merge(
         None,
         tuple(
-            Conflict(_span(current, place, theirs), _span(proposed, place, ours))
+            Conflict(
+                _span(current, place, theirs),
+                _span(proposed, place, ours),
+                _block_at(current, _place(place[0], theirs, after_insertion=place[0] < place[1])),
+            )
             for place in _joined(both)
         ),
     )
@@ -318,6 +323,14 @@ def _span(text: str, place: tuple[int, int], hunks: list[_Hunk]) -> str:
     after = _place(place[1], hunks, after_insertion=place[0] == place[1])
     units = parts_of(text).units[first:after]
     return text[units[0].start : units[-1].end] if units else ""
+
+
+def _block_at(text: str, unit: int) -> int:
+    """The number of the block with this unit, or of the last one."""
+    parts = parts_of(text)
+    start = parts.units[unit].start if unit < len(parts.units) else len(text)
+    blocks = [part for part in parts.elements if part.kind != "definition"]
+    return max(1, sum(block.start <= start for block in blocks))
 
 
 def _keys(text: str) -> list[str]:

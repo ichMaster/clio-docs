@@ -21,6 +21,8 @@ export class MarkdownSource {
   private readonly newline: string;
   private readonly source: Parts;
   private readonly before: string[];
+  /** Whether the editor and Markdown count the same blocks. */
+  readonly isKnown: boolean;
   private readonly hasDefinitions: boolean;
   private readonly cache = new WeakMap<Node, string>();
 
@@ -35,9 +37,9 @@ export class MarkdownSource {
     this.before = this.written(ctx.get(editorViewCtx).state.doc);
     const blocks = blocksOf(text, ctx.get(remarkCtx).parse(text) as Root);
     // If the numbers differ, no block can be told from another: the text is kept as one block.
-    const isKnown = blocks.length === this.before.length;
-    this.source = cut(text, isKnown ? blocks : [{ start: 0, end: text.length }]);
-    if (!isKnown) this.before = [this.before.join('\n\n')];
+    this.isKnown = blocks.length === this.before.length;
+    this.source = cut(text, this.isKnown ? blocks : [{ start: 0, end: text.length }]);
+    if (!this.isKnown) this.before = [this.before.join('\n\n')];
   }
 
   /** The Markdown of the document as it is in the editor now. */

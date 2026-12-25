@@ -8,36 +8,51 @@ interface Names {
   after: string;
 }
 
+export type Show = (change: Change) => HTMLElement[];
+
+const VIEWS: { name: string; show: Show }[] = [
+  { name: 'in text', show: formatted },
+  { name: 'in Markdown', show: (change) => [change.markdown()] },
+];
+/** The user's last choice counts for the next comparison too. */
+let chosen = 0;
+
+/** The choice between formatted text and Markdown. `show` is called now and after every choice. */
+export function viewSwitch(show: (how: Show) => void): HTMLElement {
+  const buttons = VIEWS.map(({ name }, i) =>
+    h('button', { type: 'button', onclick: () => choose(i) }, name),
+  );
+  function choose(place: number): void {
+    chosen = place;
+    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === place)));
+    show(VIEWS[place]?.show ?? formatted);
+  }
+  choose(chosen);
+  return h('div', { class: 'switch' }, h('span', {}, 'Show changes:'), ...buttons);
+}
+
+/** What the marks in a comparison mean. */
+export function legend(names: Names): HTMLElement {
+  return h(
+    'p',
+    { class: 'legend' },
+    h('del', {}, 'Struck out'),
+    `: only in ${names.before}. `,
+    h('ins', {}, 'Underlined'),
+    `: only in ${names.after}.`,
+  );
+}
+
 /** The differences between two texts, in formatted text or in Markdown. */
 export function diffView(before: string, after: string, names: Names): HTMLElement {
   const changes = compare(before, after);
   const content = h('div', { class: 'markdown' });
-  const buttons = [
-    { name: 'in text', show: formatted },
-    { name: 'in Markdown', show: (change: Change) => [change.markdown()] },
-  ].map(({ name, show }) => {
-    const button = h('button', { type: 'button', onclick: () => choose() }, name);
-    const choose = () => {
-      for (const one of buttons) one.setAttribute('aria-pressed', String(one === button));
-      content.replaceChildren(...collapsed(changes, show));
-    };
-    return Object.assign(button, { choose });
-  });
-
   const element = h('div', { class: 'diff' });
+  const show = (how: Show) => content.replaceChildren(...collapsed(changes, how));
   if (changes.some(({ isChanged }) => isChanged)) {
-    element.append(
-      h(
-        'p',
-        { class: 'legend' },
-        h('del', {}, 'Struck out'),
-        `: only in ${names.before}. `,
-        h('ins', {}, 'Underlined'),
-        `: only in ${names.after}.`,
-      ),
-      h('div', { class: 'switch' }, h('span', {}, 'Show changes:'), ...buttons),
-    );
+    element.append(legend(names), viewSwitch(show));
   } else {
+    show(formatted);
     const isSame = before === after;
     element.append(
       h(
@@ -48,11 +63,10 @@ export function diffView(before: string, after: string, names: Names): HTMLEleme
     );
   }
   element.append(content);
-  buttons[0]?.choose();
   return element;
 }
 
-function formatted(change: Change): HTMLElement[] {
+export function formatted(change: Change): HTMLElement[] {
   const elements = change.formatted();
   const isMarked = elements.some((element) => element.closest('ins, del') ?? find(element));
   if (!change.isChanged || isMarked) return elements;
@@ -63,7 +77,7 @@ function formatted(change: Change): HTMLElement[] {
 const find = (element: HTMLElement) => element.querySelector('ins, del');
 
 /** All changes with the blocks next to them. Longer unchanged parts are behind a button. */
-function collapsed(changes: Change[], show: (change: Change) => HTMLElement[]): HTMLElement[] {
+function collapsed(changes: Change[], show: Show): HTMLElement[] {
   const isNear = (place: number) =>
     changes
       .slice(Math.max(0, place - CONTEXT), place + CONTEXT + 1)

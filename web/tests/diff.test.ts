@@ -161,6 +161,12 @@ describe('the view', () => {
     expect(element.querySelector('.markdown')?.innerHTML).toBe(
       '<pre><code>- a\n<del>- b\n</del><ins>- c\n</ins></code></pre>',
     );
+
+    // The choice counts for the next comparison too.
+    const next = view('- a', '- b');
+    expect(next.querySelector('.markdown pre')).not.toBeNull();
+    next.querySelector<HTMLElement>('.switch button')?.click();
+    expect(next.querySelector('.markdown pre')).toBeNull();
   });
 
   test('says when a block only looks the same', () => {

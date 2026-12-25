@@ -1,4 +1,4 @@
-import type { Version } from './api';
+import type { Comment, CommentProposal, Version } from './api';
 import { formatTime } from './dates';
 import type { SaveState } from './editor/saver';
 
@@ -12,6 +12,13 @@ const ERRORS: Record<string, string> = {
   invalid_request: 'The request was not understood. Reload the page and try again.',
   folder_into_itself: 'A folder cannot be moved into itself or into a folder inside it.',
   too_many_attempts: 'Too many wrong passwords. Please try again later.',
+  document_changed: 'The text was changed in the meantime. Check it and try again.',
+  no_such_block: 'This block is not in the saved text. Choose the block again.',
+  comment_closed: 'This comment was closed in the meantime. Reopen it to continue.',
+  block_deleted: 'The block of this comment was deleted. Choose another one.',
+  proposal_out_of_date: 'This proposal is out of date. It cannot be accepted any more.',
+  proposal_decided: 'This proposal was already accepted or rejected.',
+  name_taken: 'There is already a token with this name. Choose another name.',
 };
 
 export function errorText(code: string): string {
@@ -54,10 +61,55 @@ const REASONS: Record<string, string> = {
   idle: 'After five minutes without typing',
   conflict: 'Kept when the document was changed on two devices',
   before_restore: 'Before another version was restored',
+  before_comment: 'Before a comment',
+  before_reading: 'Before an agent read the document',
+  before_acceptance: 'Before a proposal was accepted',
 };
 
 /** Why a version was created. */
-export function reasonText({ reason, restored_number }: Version): string {
+export function reasonText({ reason, restored_number, comment_text }: Version): string {
   if (reason === 'restored') return `Restored version ${restored_number}`;
+  if (reason === 'accepted') return comment_text ? 'Edit for a comment' : 'Edit without a comment';
   return REASONS[reason] ?? reason;
+}
+
+const CLOSED: Record<string, string> = {
+  accepted: 'accepted',
+  by_user: 'by you',
+  block_deleted: 'its block was deleted',
+};
+
+/** The status of a comment (UX.md §States). */
+export function statusText({ status, close_reason, replies }: Comment): string {
+  switch (status) {
+    case 'open':
+      return 'Open';
+    case 'ready':
+      return 'Proposal ready';
+    case 'out_of_date':
+      return 'Proposal out of date';
+    case 'replied':
+      return `${replies.at(-1)?.author_name ?? 'An agent'} replied`;
+    case 'rejected':
+      return 'Proposal rejected';
+    case 'closed':
+      return `Closed: ${CLOSED[close_reason ?? ''] ?? close_reason}`;
+  }
+}
+
+const REJECTED: Record<string, string> = {
+  by_user: 'Rejected by you.',
+  replaced: 'Replaced by a newer proposal.',
+  another_accepted: 'Not used: another proposal was accepted.',
+  comment_closed: 'Not used: the comment was closed.',
+  out_of_date: 'Not used: it was out of date.',
+};
+
+/** What became of a proposal; nothing for one that can still be accepted. */
+export function proposalText(
+  proposal: Pick<CommentProposal, 'state' | 'reject_reason'> & { is_out_of_date?: boolean },
+): string {
+  if (proposal.state === 'accepted') return 'Accepted.';
+  if (proposal.state === 'rejected') return REJECTED[proposal.reject_reason ?? ''] ?? 'Rejected.';
+  return proposal.is_out_of_date ? 'Out of date: the same part of the text was changed later.' : '';
 }

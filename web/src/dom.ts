@@ -15,3 +15,20 @@ export function h<Tag extends keyof HTMLElementTagNameMap>(
   element.append(...children);
   return element;
 }
+
+/** Make elements anew without taking the focus from the one that the user is on. */
+export function keepFocus(place: HTMLElement, action: () => void): void {
+  const active = document.activeElement;
+  const focused = active !== place && place.contains(active) ? active : null;
+  const name = focused && nameOf(focused);
+  action();
+  if (!focused || focused.isConnected) return;
+  [...place.querySelectorAll<HTMLElement>('a, button, summary')]
+    .find((element) => nameOf(element) === name)
+    ?.focus({ preventScroll: true });
+}
+
+function nameOf(element: Element): string {
+  const name = element.getAttribute('href') ?? element.getAttribute('aria-label');
+  return `${element.tagName} ${name ?? element.textContent}`;
+}

@@ -12,6 +12,8 @@ const document = (id: number, name: string, folder_id: number | null) => ({
   folder_id,
   version_created_at: '',
   version_author: null,
+  open_comments: 0,
+  waiting_proposals: 0,
 });
 
 const tree: Tree = {
@@ -80,6 +82,8 @@ test.each([
   ['/d/12', { page: 'document', document: 12 }],
   ['/d/12/history', { page: 'history', document: 12 }],
   ['/trash', { page: 'trash' }],
+  ['/proposals', { page: 'proposals' }],
+  ['/proposals/7', { page: 'proposal', proposal: 7 }],
   ['/settings', { page: 'settings' }],
   ['/f/3/history', { page: 'library', folder: null }],
   ['/nothing', { page: 'library', folder: null }],

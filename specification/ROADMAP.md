@@ -167,7 +167,7 @@ Comments with anchors, proposals with the three-way merge, review inside the doc
 - [x] D0.3.6 No MCP tool changes a document's text. An agent token on `/api/*` and a session cookie on `/mcp` both get `401`.
 - [x] D0.3.7 A revoked token stops working on the next request, and the agent's earlier comments and proposals remain.
 - [x] D0.3.8 Every case in the [MCP error table](features/ACCESS.md#mcp-errors) returns its message.
-- [ ] D0.3.9 A new proposal appears in an open browser within two seconds without a reload. After a lost connection the browser shows the current state.
+- [x] D0.3.9 A new proposal appears in an open browser within two seconds without a reload. After a lost connection the browser shows the current state.
 - [ ] D0.3.10 **Manual (owner):** Claude Code, connected to the deployed service with a token, reads a comment and creates a proposal, and the owner accepts it in the browser.
 
 **Tests:** unit — the anchor function, building a proposal, the merge; contract — the anchor table, the merge units, the six MCP tools and the error table, credentials on `/mcp` and `/api/*`, event names, the acceptance transaction with a failure at each step; integration — a test client goes through the cycle over `/mcp`; browser — comment, diff, accept, reject, an out-of-date proposal, a new proposal without a reload.

@@ -4,16 +4,15 @@ import type { App, Page } from '../app';
 import { formatDateTime } from '../dates';
 import { diffView } from '../diff/view';
 import { h } from '../dom';
+import { phone as phoneScreen } from '../screen';
 import { reasonText } from '../texts';
-
-const PHONE = '(max-width: 720px)';
 
 export async function historyPage(app: App, id: number): Promise<Page> {
   await app.savers.settled(id);
   const document = await api.document(id);
   const list = h('ol', { class: 'versions' });
   const details = h('section', { class: 'version', 'aria-label': 'The version' });
-  const phone = matchMedia(PHONE);
+  const phone = phoneScreen();
   let versions: Version[] = [];
   let buttons: HTMLElement[] = [];
   let current = document.text;
@@ -124,6 +123,19 @@ export async function historyPage(app: App, id: number): Promise<Page> {
         h('dd', {}, version.author_name ?? 'You'),
         h('dt', {}, 'Reason'),
         h('dd', {}, reasonText(version)),
+        ...(version.comment_text === null
+          ? []
+          : [h('dt', {}, 'Comment'), h('dd', {}, version.comment_text)]),
+        ...(version.proposal_id === null
+          ? []
+          : [
+              h('dt', {}, 'Proposal'),
+              h(
+                'dd',
+                {},
+                h('a', { href: pathOf.proposal(version.proposal_id) }, 'Open the proposal'),
+              ),
+            ]),
       ),
       result,
     );

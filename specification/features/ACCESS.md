@@ -72,7 +72,7 @@ Things to know:
 | `GET /d/{document_id}` | The web interface with a document open | Public; contains no data |
 | `GET /d/{document_id}/history` | The web interface with the history of a document | Public; contains no data |
 | `GET /f/{folder_id}` | The web interface with a folder of the library open | Public; contains no data |
-| `GET /proposals/{proposal_id}` | The web interface with the review of one proposal | Public; contains no data |
+| `GET /proposals/{proposal_id}` | The web interface with the review of one proposal. On a computer a waiting proposal opens in its document, at `/d/{document_id}#proposal-{proposal_id}` | Public; contains no data |
 | `GET /trash`, `/proposals`, `/chat`, `/settings` | The web interface on that screen | Public; contains no data |
 | `GET /assets/*` | Scripts and styles | Public |
 | `GET /health` | `{"status": "ok"}` | Public |
@@ -135,7 +135,7 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 | `POST /api/comments/{id}/reopen` | Reopen a closed comment. `409` with `block_deleted` if its block no longer exists; then a `place` with `draft_revision`, `block_index` and `block_text` is needed. Does not queue Tiro |
 | `POST /api/comments/{id}/retry` | Queue Tiro again after a failure |
 | `GET /api/proposals` | The pending proposals of all documents outside the trash, the oldest first |
-| `GET /api/proposals/{id}` | The `current` text, the `merged` one, `conflicts` with the `current` and the `proposed` part of each, and `draft_revision`. Without a merged text the proposal is out of date or already decided |
+| `GET /api/proposals/{id}` | The `current` text, the `merged` one, `conflicts` with the `current` and the `proposed` part of each and the number of the `block` in the current text after which it is shown (0 for the beginning), and `draft_revision`. Without a merged text the proposal is out of date or already decided |
 | `POST /api/proposals/{id}/accept` | Accept: `draft_revision` as the user saw it. Returns the document with its new text. `409` with `document_changed`, `proposal_out_of_date` or `proposal_decided`, and the current `proposal` |
 | `POST /api/proposals/{id}/reject` | Reject. `409` with `proposal_decided` if it was accepted |
 | `POST /api/proposals/{id}/redo` | Reject an out-of-date proposal and ask Tiro for a new one, in the comment or in the chat it came from. `409` for a proposal of an external agent without a comment, because the server cannot start that agent |

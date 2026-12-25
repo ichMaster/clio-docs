@@ -131,7 +131,7 @@ def test_the_proposal_record(signed_in: TestClient, document: dict, propose: Pro
         "draft_revision": 2,
         "current": draft["text"],
         "merged": None,
-        "conflicts": [{"current": "The 1st paragraph.", "proposed": "First."}],
+        "conflicts": [{"block": 2, "current": "The 1st paragraph.", "proposed": "First."}],
     }
     changed = signed_in.post(f"{address}/accept", json={"draft_revision": 1})
     assert (changed.status_code, changed.json()) == (

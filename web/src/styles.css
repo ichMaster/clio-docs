@@ -252,6 +252,27 @@ nav a.drop {
   outline: 2px solid var(--insert);
 }
 
+nav .count {
+  float: right;
+  margin-left: 6px;
+  color: var(--secondary);
+}
+
+nav a[href='/proposals'] .count {
+  color: var(--insert);
+  font-weight: 600;
+}
+
+/* The word after a number is read aloud; a phone also shows it. */
+nav .count span,
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 nav .new {
   display: flex;
   gap: 6px;
@@ -557,6 +578,74 @@ dialog .field input {
   display: none;
 }
 
+.new-token {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 8px;
+}
+
+.new-token label {
+  grid-column: 1 / -1;
+  font-weight: 500;
+}
+
+.new-token input {
+  min-width: 0;
+  height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--field-line);
+  border-radius: 5px;
+}
+
+.created {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--insert);
+  border-radius: 6px;
+}
+
+.created dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+}
+
+.created dt {
+  padding-top: 5px;
+  color: var(--secondary);
+}
+
+.created dd {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+}
+
+.created code {
+  flex: 1;
+  min-width: 0;
+  padding-top: 5px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.created button {
+  height: 32px;
+  padding: 0 12px;
+}
+
+.copied {
+  position: fixed;
+  top: 0;
+  opacity: 0;
+}
+
 .page table {
   width: 100%;
   border: 1px solid var(--line);
@@ -576,6 +665,62 @@ dialog .field input {
   background: var(--table-head);
   font-size: 13px;
   font-weight: 600;
+}
+
+.page .library thead th:first-child {
+  width: 38%;
+}
+
+.page .proposals thead th:first-child {
+  width: 16%;
+}
+
+.page .proposals thead th:nth-child(2) {
+  width: 42%;
+}
+
+.page .proposals tbody :is(th, td) {
+  vertical-align: top;
+}
+
+.page .proposals tbody th {
+  font-weight: 600;
+}
+
+.proposals .request {
+  color: var(--secondary);
+}
+
+.proposals .preview {
+  max-height: 168px;
+  margin-top: 7px;
+  overflow: hidden;
+}
+
+.proposals .preview:empty {
+  display: none;
+}
+
+.page .proposals .preview table {
+  width: auto;
+  border: 0;
+  border-radius: 0;
+}
+
+.proposals .button {
+  height: 32px;
+  color: var(--insert);
+  border-color: var(--insert);
+  font-weight: 600;
+}
+
+.proposals .state {
+  color: var(--insert);
+  font-weight: 500;
+}
+
+.proposals .out-of-date {
+  color: var(--delete);
 }
 
 .page thead th:first-child {
@@ -655,9 +800,346 @@ dialog .field input {
   margin-left: -8px;
 }
 
+article.document {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
 .document .content {
+  flex: 1;
+  width: 100%;
+  max-width: 1140px;
+  padding: 22px 16px 28px 48px;
+}
+
+/* Comments: beside the text, or under their blocks when there is no room beside it. */
+
+.commented {
+  position: relative;
+  padding: 0 316px 0 14px;
+}
+
+/* The number stands in the middle of the first line of its block. */
+.commented .numbers > button {
+  --line: 24px;
+  --height: 24px;
+  position: absolute;
+  left: -34px;
+  min-width: 28px;
+  height: var(--height);
+  margin-top: calc((var(--line) - var(--height)) / 2);
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.commented .numbers > button:hover {
+  background: var(--ground);
+}
+
+.commented .numbers > button[aria-pressed='true'] {
+  background: var(--text);
+  color: #ffffff;
+}
+
+.commented .numbers > [data-kind='h1'] {
+  --line: 32px;
+}
+
+.commented .numbers > [data-kind='h2'] {
+  --line: 26px;
+}
+
+.commented .numbers > :is([data-kind='table'], [data-kind='pre']) {
+  --line: 34px;
+}
+
+.commented .numbers > [data-kind='hr'] {
+  --line: 1px;
+}
+
+.markdown .chosen {
+  scroll-margin-block: 70px 90px;
+  border-radius: 5px;
+  background: var(--ground);
+  box-shadow: 0 0 0 6px var(--ground);
+}
+
+.markdown .replaced {
+  display: none;
+}
+
+.cards > .card {
+  position: absolute;
+  right: 0;
+  width: 300px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 11px 12px;
+  border: 1px solid #c3cbd4;
+  border-radius: 6px;
+  background: var(--panel);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.card .thread {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.card header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card .state {
+  color: var(--secondary);
+  text-align: right;
+}
+
+.card[data-status='ready'] .state {
+  color: var(--insert);
+  font-weight: 500;
+}
+
+.card[data-status='replied'] .state {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.card[data-status='out_of_date'] .state {
+  color: var(--delete);
+  font-weight: 500;
+}
+
+.card[data-status='closed'] {
+  background: var(--table-head);
+}
+
+.card .entry {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.card .entry:not(.first) {
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+
+.card blockquote {
+  max-height: 76px;
+  margin: 0;
+  padding-left: 9px;
+  overflow: hidden;
+  border-left: 3px solid var(--line);
+  color: var(--secondary);
+  white-space: pre-wrap;
+}
+
+.card .message:empty,
+.decision-bar .message:empty,
+.new-comment p:empty {
+  display: none;
+}
+
+.card .buttons {
+  justify-content: flex-start;
+}
+
+.card button {
+  height: 32px;
+  padding: 0 11px;
+}
+
+.card .decision button {
+  flex: 1;
+  height: 34px;
+}
+
+.card button.review {
+  border-color: var(--insert);
+  color: var(--insert);
+  font-weight: 600;
+}
+
+button.link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--insert);
+  text-decoration: underline;
+}
+
+.card .reply {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Grows with the text where the browser can do that. */
+.reply textarea,
+.new-comment textarea {
+  field-sizing: content;
+  max-height: 220px;
+  resize: none;
+}
+
+.card .reply textarea {
+  flex: 1 0 100%;
+  min-height: 34px;
+  padding: 6px 9px;
+}
+
+/* Nothing to send yet: one line is enough. */
+.card .reply textarea:placeholder-shown {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+
+.card .reply textarea:placeholder-shown + button {
+  display: none;
+}
+
+.change {
+  position: relative;
+}
+
+.change::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 -10px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--insert);
+}
+
+.document .switch,
+.proposal .switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.new-comment {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 11px 16px 11px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--table-head);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.new-comment label {
+  font-weight: 600;
+}
+
+.new-comment textarea {
+  flex: 1 1 260px;
+  width: auto;
+  min-width: 0;
+  min-height: 36px;
+  padding: 7px 11px;
+}
+
+.new-comment p {
+  flex-basis: 100%;
+}
+
+.new-comment.choosing button.primary {
+  display: none;
+}
+
+/* One proposal on a page of its own */
+
+.proposal-page {
+  min-height: 100%;
   max-width: 860px;
-  padding: 22px 32px 28px 62px;
+  display: flex;
+  flex-direction: column;
+}
+
+.proposal-page > .back {
+  padding: 14px 32px 0;
+}
+
+.proposal {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 32px 24px;
+}
+
+.proposal h1[tabindex] {
+  font-size: 20px;
+  line-height: 27px;
+  overflow-wrap: anywhere;
+}
+
+.proposal > p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.proposal .asked {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: var(--ground);
+}
+
+.proposal .outcome {
+  font-weight: 600;
+}
+
+.proposal > .change {
+  width: calc(100% - 10px);
+  margin-left: 10px;
+}
+
+.decision-bar {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 32px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.decision-bar:not(:has(button, .message:not(:empty))) {
+  display: none;
+}
+
+.decision-bar .message {
+  grid-column: 1 / -1;
 }
 
 .conflict {
@@ -920,13 +1402,13 @@ dialog .field input {
   gap: 8px;
 }
 
-.diff .switch button {
+.switch button {
   height: 28px;
   padding: 0 9px;
   color: var(--text);
 }
 
-.diff .switch button[aria-pressed='true'] {
+.switch button[aria-pressed='true'] {
   border-color: var(--text);
   background: var(--text);
   color: #ffffff;
@@ -1073,6 +1555,26 @@ dialog .field input {
   background: var(--notice);
 }
 
+/* Too narrow for comments beside the text: they stand under their blocks. */
+
+@media (max-width: 1099.9px) {
+  .commented {
+    padding-right: 0;
+  }
+
+  .cards > .card {
+    right: 0;
+    left: 14px;
+    width: auto;
+  }
+}
+
+/* The blocks of this text cannot be told apart, so the comments stand after it. */
+.commented.unplaced .card {
+  position: static;
+  margin-top: 10px;
+}
+
 /* Phone: controls are at least 44 × 44 points, and 16px keeps iOS from zooming into the field. */
 
 @media (max-width: 720px) {
@@ -1155,7 +1657,8 @@ dialog .field input {
     flex: 1;
     min-height: 56px;
     display: grid;
-    place-items: center;
+    place-content: center;
+    justify-items: center;
     border-radius: 0;
   }
 
@@ -1273,6 +1776,82 @@ dialog .field input {
     grid-row: 1 / 3;
   }
 
+  /* Like the list of proposals, the row names only what waits for the user. */
+  .page .library tbody td.comments,
+  .page .library tbody td.waiting:empty {
+    display: none;
+  }
+
+  .page .library tbody td.version-time {
+    grid-row: 2;
+    color: var(--secondary);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .page .library tbody td.waiting {
+    grid-row: 3;
+    color: var(--insert);
+    font-weight: 500;
+  }
+
+  .page .library tbody td.waiting::after {
+    content: ' waiting for you';
+  }
+
+  .page .proposals tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+    padding: 14px 0;
+  }
+
+  .page .proposals tbody td:nth-child(2) {
+    grid-column: 1 / -1;
+    color: inherit;
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  .page .proposals tbody td:nth-child(3) {
+    grid-column: 1;
+    grid-row: 3;
+    color: var(--secondary);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .page .proposals tbody td.state {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+
+  .page .proposals tbody .state .note {
+    display: none;
+  }
+
+  .page .proposals tbody td:last-child {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  .proposals .request {
+    color: inherit;
+  }
+
+  .new-token {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .created dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .created dt:not(:first-child) {
+    margin-top: 8px;
+  }
+
   .page .trash tbody td:nth-child(2) {
     grid-row: 2;
   }
@@ -1342,7 +1921,96 @@ dialog .field input {
   }
 
   .document .content {
-    padding: 18px 16px;
+    padding: 18px 16px 18px 0;
+  }
+
+  /* The number has the whole edge of the screen to be pressed on. */
+  .commented {
+    padding-left: 44px;
+  }
+
+  .shell .commented .numbers > button {
+    --height: 44px;
+    left: 0;
+    width: 44px;
+    padding: 9px 7px;
+    border-radius: 13px;
+    background-clip: content-box;
+    font-size: 13px;
+  }
+
+  .markdown .chosen {
+    scroll-margin-block: 20px 250px;
+  }
+
+  .cards > .card {
+    left: 16px;
+  }
+
+  .card {
+    padding: 12px 14px;
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  .card .decision button,
+  .card .buttons button {
+    flex: 1;
+  }
+
+  .new-comment {
+    /* Above the navigation. */
+    bottom: calc(57px + env(safe-area-inset-bottom));
+    padding: 12px 16px;
+    font-size: 15px;
+    line-height: 21px;
+  }
+
+  .new-comment :is(label, textarea, .buttons) {
+    flex: 1 0 100%;
+  }
+
+  .new-comment .buttons button {
+    flex: 1;
+  }
+
+  .proposal-page > .back {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    padding: 4px 16px 0;
+  }
+
+  .proposal {
+    padding: 10px 16px 20px;
+    font-size: 16px;
+    line-height: 25px;
+  }
+
+  .proposal > a {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  .decision-bar {
+    bottom: calc(57px + env(safe-area-inset-bottom));
+    padding: 12px 16px;
+  }
+
+  .decision-bar button {
+    height: 52px;
+    border-radius: 7px;
+  }
+
+  nav .count {
+    float: none;
+    margin: 0;
+  }
+
+  nav .count span {
+    position: static;
+    clip-path: none;
   }
 
   .markdown h1 {
@@ -1355,7 +2023,7 @@ dialog .field input {
     border-radius: 7px;
   }
 
-  .diff .switch button,
+  .switch button,
   .diff .more {
     min-height: 44px;
   }

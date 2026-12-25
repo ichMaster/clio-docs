@@ -148,3 +148,54 @@ test('nothing is wider than the screen, and controls on a phone are large enough
   await expect(page.getByRole('row', { name: 'This device' })).toBeVisible();
   await checkSizes();
 });
+
+test('UC-9 a token is shown once, works for an agent and can be revoked', async ({ page }) => {
+  await page.goto('/settings');
+  await signIn(page);
+  await page.getByRole('button', { name: 'Create token' }).click();
+  await expect(page.getByText('Enter a name', { exact: false })).toBeVisible();
+  await page.getByLabel('Name of the new token').fill('Claude Code on my laptop');
+  await page.getByRole('button', { name: 'Create token' }).click();
+  await expect(page.getByText('it will not be shown again', { exact: false })).toBeVisible();
+  const token = await page
+    .locator('code')
+    .filter({ hasText: /^clio_/ })
+    .innerText();
+  const address = await page
+    .locator('code')
+    .filter({ hasText: /\/mcp$/ })
+    .innerText();
+  await expect(page.locator('code').last()).toContainText(`Bearer ${token}`);
+  // The tests use an address without HTTPS on purpose: there the browser has no clipboard object.
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  await page.getByRole('button', { name: 'Copy: Token' }).click();
+  await expect(page.getByRole('button', { name: 'Copy: Token' })).toHaveText('Copied');
+  await page.getByLabel('Name of the new token').press('ControlOrMeta+V');
+  await expect(page.getByLabel('Name of the new token')).toHaveValue(token);
+
+  const list = async () => {
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+    };
+    const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    return (await fetch(address, { method: 'POST', headers, body })).status;
+  };
+  expect(await list()).toBe(200);
+
+  await page.getByLabel('Name of the new token').fill('Claude Code on my laptop');
+  await page.getByRole('button', { name: 'Create token' }).click();
+  await expect(
+    page.getByText('There is already a token with this name', { exact: false }),
+  ).toBeVisible();
+
+  await page.reload();
+  const row = page.getByRole('row', { name: /Claude Code on my laptop/ });
+  await expect(row).toContainText('Today');
+  await expect(page.getByText(token)).toHaveCount(0);
+  await row.getByRole('button', { name: 'Revoke' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Revoke' }).click();
+  await expect(row).toHaveCount(0);
+  expect(await list()).toBe(401);
+});

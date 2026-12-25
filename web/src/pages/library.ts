@@ -50,9 +50,9 @@ export function libraryPage(app: App, folderId: number | null): Page {
   const rows = [
     ...folders.map((item) => {
       const count = countDocuments(app.tree, item.id);
-      return row(app, 'folder', item, count === 0 ? 'empty' : documentsText(count), '');
+      return row(app, 'folder', item, count === 0 ? 'empty' : documentsText(count));
     }),
-    ...documents.map((item) => row(app, 'document', item, '', lastVersion(item, now))),
+    ...documents.map((item) => row(app, 'document', item, '', item, lastVersion(item, now))),
   ];
   const element = h(
     'div',
@@ -110,9 +110,8 @@ function lastVersion({ version_created_at, version_author }: DocumentItem, now: 
 }
 
 function table(rows: HTMLElement[]): HTMLElement {
-  const columns = ['Name', 'Latest version', 'Actions'].map((name) =>
-    h('th', { scope: 'col' }, name),
-  );
+  const names = ['Name', 'Open comments', 'Proposals', 'Latest version', 'Actions'];
+  const columns = names.map((name) => h('th', { scope: 'col' }, name));
   return h(
     'table',
     { class: 'library' },
@@ -126,7 +125,8 @@ function row(
   kind: Kind,
   item: { id: number; name: string },
   note: string,
-  version: string,
+  counts: Partial<Pick<DocumentItem, 'open_comments' | 'waiting_proposals'>> = {},
+  version = '',
 ): HTMLElement {
   const link = h('a', { href: pathOf[kind](item.id), class: kind }, item.name);
   draggable(link, { kind, id: item.id });
@@ -140,7 +140,9 @@ function row(
     'tr',
     {},
     h('th', { scope: 'row' }, link, ...(note ? [h('span', { class: 'note' }, note)] : [])),
-    h('td', {}, version),
+    h('td', { class: 'comments' }, String(counts.open_comments || '')),
+    h('td', { class: 'waiting' }, String(counts.waiting_proposals || '')),
+    h('td', { class: 'version-time' }, version),
     h('td', {}, actions),
   );
 }

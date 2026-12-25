@@ -21,6 +21,13 @@ import {
 /** One top-level block in both texts, or a block that only one of them has. */
 export interface Change {
   isChanged: boolean;
+  /** The number of the block in the old text; empty when it has none. */
+  replaces: number | undefined;
+  /** The number of the last block before this place in the old text, or 0. */
+  after: number;
+  /** The Markdown of the block; empty in the text that does not have it. */
+  before: string | undefined;
+  now: string | undefined;
   /** The block with its changes marked. */
   formatted(): HTMLElement[];
   /** The Markdown of the block with its changes marked. */
@@ -30,11 +37,18 @@ export interface Change {
 /** Compare two Markdown texts block by block. */
 export function compare(before: string, after: string): Change[] {
   const [old, now] = [new Side(before), new Side(after)];
+  let last = 0;
   return pairs(old.sources, now.sources).map(([i, j]) => {
+    const isNumbered = i !== undefined && old.blocks[i]?.type !== 'definition';
+    const place = { after: last, replaces: isNumbered ? last + 1 : undefined };
+    if (isNumbered) last++;
     const source = (side: Side, place: number | undefined) =>
       place === undefined ? undefined : side.sources[place];
     const [oldSource, newSource] = [source(old, i), source(now, j)];
     return {
+      ...place,
+      before: oldSource,
+      now: newSource,
       isChanged: oldSource !== newSource,
       formatted: () => block(old, now, old.blocks[i ?? -1], now.blocks[j ?? -1]),
       markdown: () => h('pre', {}, h('code', {}, ...lines(oldSource, newSource))),

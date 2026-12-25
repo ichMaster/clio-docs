@@ -1,59 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { Page } from '@playwright/test';
-
-import type { DocumentText, Version } from '../src/api';
+import type { DocumentText } from '../src/api';
+import { ask, editor, leave, open, read, reasons, status, type } from './document';
 import { expect, signIn, test } from './server';
 
 const SAMPLES = path.resolve(import.meta.dirname, '../../samples');
-
-/** Requests from the page itself, with its session. */
-async function ask<Answer>(page: Page, method: string, address: string, body?: object) {
-  return page.evaluate(
-    async ([method, address, body]) => {
-      const headers = { 'Content-Type': 'application/json' };
-      const response = await fetch(address, { method, headers, body });
-      return response.status === 204 ? undefined : ((await response.json()) as unknown);
-    },
-    [method, address, JSON.stringify(body)] as const,
-  ) as Promise<Answer>;
-}
-
-const read = (page: Page, id: number) => ask<DocumentText>(page, 'GET', `/api/documents/${id}`);
-
-async function reasons(page: Page, id: number): Promise<string[]> {
-  const versions = await ask<Version[]>(page, 'GET', `/api/documents/${id}/versions`);
-  return versions.map(({ reason }) => reason).reverse();
-}
-
-const editor = (page: Page) => page.locator('.ProseMirror');
-const status = (page: Page) => page.locator('.document header').getByRole('status');
-
-async function open(page: Page, text: string): Promise<number> {
-  await page.goto('/');
-  await signIn(page);
-  await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
-  const body = { name: 'Concept', folder_id: null, text };
-  const { id } = await ask<DocumentText>(page, 'POST', '/api/documents', body);
-  await page.goto(`/d/${id}`);
-  await expect(editor(page)).toBeVisible();
-  return id;
-}
-
-/** Leave the document without loading the application again. */
-async function leave(page: Page): Promise<void> {
-  const navigation = page.getByRole('navigation');
-  await navigation.getByRole('link', { name: 'Library', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
-}
-
-/** Put the cursor at the end of a block and type. */
-async function type(page: Page, block: string, text: string): Promise<void> {
-  await editor(page).getByText(block, { exact: true }).click();
-  await page.keyboard.press('End');
-  await page.keyboard.type(text);
-}
 
 test('UC-3 a new document is opened for typing, and formatting appears in the text', async ({
   page,
@@ -173,6 +125,8 @@ test('a document with unsaved text is not moved to the trash', async ({ page }) 
 });
 
 test('D0.2.5 after a change on another device the user chooses the text', async ({ page }) => {
+  // With the events the page would show the other text before anything is typed.
+  await page.route('**/api/events', (route) => route.abort());
   const id = await open(page, 'one two three\n\nrest\n');
   const change = async (text: string) => {
     const { draft_revision } = await read(page, id);

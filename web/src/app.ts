@@ -1,4 +1,5 @@
 import type { Tree } from './api';
+import type { Change } from './events';
 import type { Savers } from './editor/saver';
 
 /** What a page can ask of the application around it. */
@@ -22,6 +23,8 @@ export interface Page {
   element: HTMLElement;
   /** The library was read again. Without this function the page is made anew. */
   refresh?(): void;
+  /** Something changed on the server, perhaps from here. */
+  changed?(change: Change): void;
   /** Put the focus where the user begins. Without this function it is the heading. */
   focus?(): void;
   /** The user goes to another page. */

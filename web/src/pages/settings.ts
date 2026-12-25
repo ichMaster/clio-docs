@@ -3,6 +3,7 @@ import type { App, Page } from '../app';
 import { formatDateTime } from '../dates';
 import { h } from '../dom';
 import { errorText } from '../texts';
+import { agentTokens } from './tokens';
 
 export function settingsPage(app: App): Page {
   const devices = h('tbody');
@@ -91,6 +92,7 @@ export function settingsPage(app: App): Page {
     'div',
     { class: 'page' },
     h('h1', { tabindex: '-1' }, 'Settings'),
+    agentTokens(app),
     h(
       'section',
       { class: 'setting' },

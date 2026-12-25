@@ -92,6 +92,7 @@ class WaitingProposalResponse(BaseModel, from_attributes=True):
 
 
 class ConflictResponse(BaseModel, from_attributes=True):
+    block: int
     current: str
     proposed: str
 

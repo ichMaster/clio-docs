@@ -3,11 +3,14 @@ import path from 'node:path';
 
 import { expect, test } from 'vitest';
 
-import { errorText, tooManyAttemptsText } from '../src/texts';
+import type { Comment } from '../src/api';
+import { errorText, proposalText, statusText, tooManyAttemptsText } from '../src/texts';
+
+const specification = path.resolve(import.meta.dirname, '../../specification/features');
 
 test('every error code in ACCESS.md has its own text', () => {
-  const file = path.resolve(import.meta.dirname, '../../specification/features/ACCESS.md');
-  const section = /### Errors\n(.*?)\n## /s.exec(readFileSync(file, 'utf8'))?.[1] ?? '';
+  const file = readFileSync(path.join(specification, 'ACCESS.md'), 'utf8');
+  const section = /### Errors\n(.*?)\n## /s.exec(file)?.[1] ?? '';
   const codes = [...section.matchAll(/\(`([a-z_]+)`\)/g)].map((match) => match[1] ?? '');
   expect(codes.length).toBeGreaterThanOrEqual(6);
   const unknown = errorText('a code that does not exist');
@@ -18,4 +21,25 @@ test('the time of the next attempt is rounded up to a whole minute', () => {
   const at = (time: string) => tooManyAttemptsText(60, Date.parse(time), 'Europe/Kyiv');
   expect(at('2026-12-25T10:00:01Z')).toBe('Too many wrong passwords. You can try again at 12:02.');
   expect(at('2026-12-25T10:00:00Z')).toBe('Too many wrong passwords. You can try again at 12:01.');
+});
+
+test('the statuses of a comment', () => {
+  const text = (more: Partial<Comment>) =>
+    statusText({ replies: [], ...more } as unknown as Comment);
+  expect(text({ status: 'open' })).toBe('Open');
+  expect(text({ status: 'ready' })).toBe('Proposal ready');
+  expect(text({ status: 'out_of_date' })).toBe('Proposal out of date');
+  expect(text({ status: 'rejected' })).toBe('Proposal rejected');
+  const replies = [{ author_name: null }, { author_name: 'Claude Code' }] as Comment['replies'];
+  expect(text({ status: 'replied', replies })).toBe('Claude Code replied');
+  expect(text({ status: 'closed', close_reason: 'accepted' })).toBe('Closed: accepted');
+  expect(text({ status: 'closed', close_reason: 'by_user' })).toBe('Closed: by you');
+  const deleted = text({ status: 'closed', close_reason: 'block_deleted' });
+  expect(deleted).toBe('Closed: its block was deleted');
+});
+
+test('what became of a proposal', () => {
+  expect(proposalText({ state: 'pending', reject_reason: null })).toBe('');
+  expect(proposalText({ state: 'accepted', reject_reason: null })).toBe('Accepted.');
+  expect(proposalText({ state: 'rejected', reject_reason: 'by_user' })).toBe('Rejected by you.');
 });

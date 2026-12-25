@@ -30,6 +30,8 @@ export interface DocumentItem {
   version_created_at: string;
   /** The name of the agent; empty for the user. */
   version_author: string | null;
+  open_comments: number;
+  waiting_proposals: number;
 }
 
 export interface Tree {
@@ -68,11 +70,96 @@ export interface Version {
   reason: string;
   restored_number: number | null;
   created_at: string;
+  /** The accepted proposal that made this version, and the comment it answered. */
+  proposal_id: number | null;
+  comment_text: string | null;
 }
 
 export interface VersionText extends Version {
   document_id: number;
   text: string;
+}
+
+/** A comment or a reply. */
+export interface Entry {
+  id: number;
+  /** The name of the agent; empty for the user. */
+  author_name: string | null;
+  text: string;
+  created_at: string;
+}
+
+export interface CommentProposal {
+  id: number;
+  agent_name: string;
+  note: string | null;
+  state: 'pending' | 'accepted' | 'rejected';
+  reject_reason: string | null;
+  created_at: string;
+  is_out_of_date: boolean;
+}
+
+export interface Comment extends Entry {
+  state: 'open' | 'closed';
+  status: 'open' | 'ready' | 'out_of_date' | 'replied' | 'rejected' | 'closed';
+  close_reason: string | null;
+  /** The number of the block in the text of the list; empty when the block was deleted. */
+  block_index: number | null;
+  block_text: string;
+  replies: Entry[];
+  proposals: CommentProposal[];
+}
+
+export interface CommentList {
+  draft_revision: number;
+  comments: Comment[];
+}
+
+/** A block of the text that has this revision. */
+export interface BlockPlace {
+  draft_revision: number;
+  block_index: number;
+  block_text: string;
+}
+
+export interface WaitingProposal {
+  id: number;
+  document_id: number;
+  document_name: string;
+  comment_id: number | null;
+  comment_text: string | null;
+  agent_name: string;
+  note: string | null;
+  created_at: string;
+  is_out_of_date: boolean;
+}
+
+/** A place that was changed both in the document and by a proposal. */
+export interface Conflict {
+  /** The number of the block in the current text where it is, or after which it was. */
+  block: number;
+  current: string;
+  proposed: string;
+}
+
+/** A proposal against the current text of its document. */
+export interface Review extends Omit<WaitingProposal, 'is_out_of_date'> {
+  state: 'pending' | 'accepted' | 'rejected';
+  reject_reason: string | null;
+  decided_at: string | null;
+  draft_revision: number;
+  current: string;
+  /** The text after acceptance; empty when the proposal is out of date or already decided. */
+  merged: string | null;
+  conflicts: Conflict[];
+}
+
+/** A valid token of an external agent, without the token itself. */
+export interface AgentToken {
+  id: number;
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
 }
 
 export type Kind = 'folder' | 'document';
@@ -144,6 +231,29 @@ export const api = {
   recover: (kind: Kind, id: number) => request('POST', `/api/trash/${kind}/${id}/recover`),
   remove: (kind: Kind, id: number) => request('DELETE', `/api/trash/${kind}/${id}`),
   emptyTrash: () => request('DELETE', '/api/trash'),
+
+  comments: (document: number, state: 'open' | 'all') =>
+    request('GET', `/api/documents/${document}/comments?state=${state}`) as Promise<CommentList>,
+  createComment: (document: number, place: BlockPlace, text: string) =>
+    request('POST', `/api/documents/${document}/comments`, { ...place, text }),
+  reply: (comment: number, text: string) =>
+    request('POST', `/api/comments/${comment}/replies`, { text }),
+  closeComment: (id: number) => request('POST', `/api/comments/${id}/close`),
+  reopenComment: (id: number, place?: BlockPlace) =>
+    request('POST', `/api/comments/${id}/reopen`, { place }),
+  waitingProposals: () => request('GET', '/api/proposals') as Promise<WaitingProposal[]>,
+  proposal: (id: number) => request('GET', `/api/proposals/${id}`) as Promise<Review>,
+  /** Accept the text that was made for this revision of the draft. */
+  accept: (id: number, revision: number) =>
+    request('POST', `/api/proposals/${id}/accept`, {
+      draft_revision: revision,
+    }) as Promise<DocumentText>,
+  reject: (id: number) => request('POST', `/api/proposals/${id}/reject`),
+
+  tokens: () => request('GET', '/api/agent-tokens') as Promise<AgentToken[]>,
+  createToken: (name: string) =>
+    request('POST', '/api/agent-tokens', { name }) as Promise<AgentToken & { token: string }>,
+  revokeToken: (id: number) => request('DELETE', `/api/agent-tokens/${id}`),
 
   document: (id: number) => request('GET', `/api/documents/${id}`) as Promise<DocumentText>,
   saveDraft: (id: number, draft: Draft) =>

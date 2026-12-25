@@ -1,0 +1,409 @@
+import type { Page } from '@playwright/test';
+
+import type { CommentList, DocumentText, Review } from '../src/api';
+import { Agent, ask, editor, leave, open, read, reasons, status, type } from './document';
+import { expect, signIn, test } from './server';
+
+const TEXT = `# Plan
+
+The first paragraph has some words in it.
+
+The second one is about something else.
+
+- one
+- two
+- three
+
+| Room | Seats |
+| ---- | ----: |
+| Blue |    10 |
+| Red  |    20 |
+
+The end.
+`;
+
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) <= 720;
+
+const number = (page: Page, block: number) =>
+  page.getByRole('button', { name: `Comment on block ${block}`, exact: true });
+const card = (page: Page, block: number) =>
+  page.getByRole('region', { name: `Comment on block ${block}`, exact: true });
+
+/** Write a comment as the user does. */
+async function comment(page: Page, block: number, text: string): Promise<number> {
+  await number(page, block).click();
+  await page.getByLabel(`Comment on block ${block}`, { exact: true }).last().fill(text);
+  const [answer] = await Promise.all([
+    page.waitForResponse((response) => response.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Send', exact: true }).click(),
+  ]);
+  await expect(card(page, block)).toContainText(text);
+  return ((await answer.json()) as { id: number }).id;
+}
+
+/** Open a proposal from its card; on a phone it has a page of its own. */
+async function review(page: Page, agent = ''): Promise<void> {
+  await page.getByRole('button', { name: `Review: the proposal of ${agent}` }).click();
+  await expect(page.getByRole('button', { name: 'Accept' })).toBeVisible();
+}
+
+const change = (page: Page) => page.locator('.change');
+
+test('UC-4 a comment appears beside its block and moves with it while the user types', async ({
+  page,
+}) => {
+  const id = await open(page, TEXT);
+  await comment(page, 3, 'Shorter, please.');
+  await expect(card(page, 3)).toContainText('Open');
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeHidden();
+
+  // A new block above: the number changes at once, long before the text is saved.
+  await type(page, 'The first paragraph has some words in it.', '\nSomething new.');
+  await expect(status(page)).toHaveText('Saved');
+  await expect(card(page, 4)).toContainText('Shorter, please.');
+  const second = await editor(page).getByText('The second one').boundingBox();
+  const place = await card(page, 4).boundingBox();
+  if (!second || !place) throw new Error('not visible');
+  const expected = isPhone(page) || place.x < second.x + second.width ? second.height + 10 : 0;
+  expect(Math.abs(place.y - second.y - expected)).toBeLessThan(2);
+
+  // A split block: the comment stays on the first part.
+  await type(page, 'The second one is about something else.', '');
+  for (let i = 0; i < ' is about something else.'.length; i++) {
+    await page.keyboard.press('ArrowLeft');
+  }
+  await page.keyboard.press('Enter');
+  await expect(status(page)).toHaveText('Saved');
+  await expect(card(page, 4)).toContainText('Shorter, please.');
+  await page.reload();
+  await expect(card(page, 4)).toContainText('Shorter, please.');
+  const { comments } = await ask<CommentList>(page, 'GET', `/api/documents/${id}/comments`);
+  expect(comments[0]).toMatchObject({ block_index: 4, block_text: 'The second one' });
+});
+
+test('UC-4 a comment on text that was typed just now is sent with this text', async ({ page }) => {
+  const id = await open(page, TEXT);
+  await type(page, 'The end.', ' Really');
+  await comment(page, 6, 'Is it?');
+  expect((await read(page, id)).text).toContain('The end. Really\n');
+  expect(await reasons(page, id)).toEqual(['imported', 'before_comment']);
+});
+
+test('D0.3.9 a new proposal appears within two seconds without a reload', async ({ page }) => {
+  const id = await open(page, TEXT);
+  const agent = await Agent.connect(page, 'Claude Code');
+  const comment_id = await comment(page, 2, 'Shorter, please.');
+  await agent.propose(id, 2, 'The first paragraph.', { comment_id, note: 'Done.' });
+  await expect(card(page, 2)).toContainText('Proposal ready', { timeout: 2_000 });
+  await expect(card(page, 2)).toContainText('Claude Code: Done.');
+  const waiting = page.getByRole('navigation').getByRole('link', { name: /^Proposals 1 waiting/ });
+  await expect(waiting).toBeVisible({ timeout: 2_000 });
+  // Nothing takes the place of the text before the user asks for it.
+  await expect(change(page)).toHaveCount(0);
+});
+
+test('D0.3.9 after a lost connection the browser shows the current state', async ({
+  page,
+  service,
+}) => {
+  const id = await open(page, TEXT);
+  const agent = await Agent.connect(page, 'Claude Code');
+  const comment_id = await comment(page, 2, 'Shorter, please.');
+  await page.route('**/api/events', (route) => route.abort());
+  await service.restart();
+  await agent.propose(id, 2, 'The first paragraph.', { comment_id });
+  const text = TEXT.replace('The end.', 'The end, changed on another device.');
+  const { draft_revision } = await read(page, id);
+  await ask(page, 'PUT', `/api/documents/${id}/draft`, { text, draft_revision });
+  await page.waitForTimeout(1_500);
+  await expect(card(page, 2)).not.toContainText('Proposal ready');
+
+  await page.unroute('**/api/events');
+  await expect(card(page, 2)).toContainText('Proposal ready');
+  await expect(editor(page)).toContainText('The end, changed on another device.');
+});
+
+test('UC-5 the changes of a proposal are shown, and accepting it makes a version', async ({
+  page,
+}) => {
+  const id = await open(page, TEXT);
+  const agent = await Agent.connect(page, 'Claude Code');
+  const comment_id = await comment(page, 2, 'Shorter, please.');
+  await agent.propose(id, 2, 'The first paragraph has words.', { comment_id, note: 'Done.' });
+  await review(page, 'Claude Code');
+  await expect(change(page)).toHaveText('The first paragraph has some words in it.');
+  await expect(change(page).locator('del')).toHaveText(['some ', ' in it']);
+  await page.getByRole('button', { name: 'in Markdown' }).click();
+  await expect(change(page).locator('ins')).toHaveText('The first paragraph has words.\n');
+  await page.getByRole('button', { name: 'in text' }).click();
+  // Looking at a proposal changes nothing.
+  await page.waitForTimeout(1_500);
+  expect((await read(page, id)).draft_revision).toBe(1);
+
+  await page.getByRole('button', { name: 'Accept' }).click();
+  if (isPhone(page)) {
+    await expect(page.getByText('Accepted.')).toBeVisible();
+    await page.getByRole('link', { name: 'Open the whole document' }).click();
+  } else {
+    await expect(card(page, 2)).toContainText('Closed: accepted');
+  }
+  await expect(editor(page).locator('p').first()).toHaveText('The first paragraph has words.');
+  await expect(status(page)).toHaveText('Saved');
+  expect((await read(page, id)).text).toBe(TEXT.replace('some words in it', 'words'));
+
+  await page.getByRole('link', { name: 'History' }).click();
+  const last = page.locator('.versions button').first();
+  await expect(last).toContainText('Claude Code');
+  await expect(last).toContainText('Edit for a comment');
+  if (isPhone(page)) await last.click();
+  await expect(page.locator('.version dl')).toContainText('Shorter, please.');
+  await page.getByRole('link', { name: 'Open the proposal' }).click();
+  await expect(page.getByText('Accepted.')).toBeVisible();
+});
+
+test('UC-5 the text can be edited beside the shown changes and after the acceptance', async ({
+  page,
+}) => {
+  test.skip(isPhone(page), 'on a phone a proposal has a page of its own');
+  const id = await open(page, TEXT);
+  const agent = await Agent.connect(page, 'Claude Code');
+  const comment_id = await comment(page, 4, 'Another item.');
+  await agent.propose(id, 4, '- one\n- two\n- more\n- three', { comment_id });
+  await review(page, 'Claude Code');
+  await expect(change(page).locator('ins')).toHaveText('more');
+
+  await type(page, 'The end.', ' Mine');
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await expect(card(page, 4)).toContainText('Closed: accepted');
+  // The cursor is still where the user typed.
+  await editor(page).focus();
+  await page.keyboard.type(' too');
+  await expect(status(page)).toHaveText('Saved');
+  const text = TEXT.replace('- three', '- more\n- three').replace('The end.', 'The end. Mine too');
+  expect((await read(page, id)).text).toBe(text);
+
+  await card(page, 4).getByRole('button', { name: 'Reopen' }).click();
+  await expect(card(page, 4)).toContainText('Open');
+});
+
+test('UC-6 a rejected proposal changes nothing, and the thread goes on', async ({ page }) => {
+  const id = await open(page, TEXT);
+  const agent = await Agent.connect(page, 'Claude Code');
+  const comment_id = await comment(page, 2, 'Shorter, please.');
+  await agent.propose(id, 2, 'Too short.', { comment_id });
+  await review(page, 'Claude Code');
+  await page.getByRole('button', { name: 'Reject' }).click();
+  if (isPhone(page)) {
+    await expect(page.getByText('Rejected by you.')).toBeVisible();
+    await page.getByRole('link', { name: 'Open the whole document' }).click();
+  }
+  await expect(card(page, 2)).toContainText('Proposal rejected');
+  expect((await read(page, id)).text).toBe(TEXT);
+
+  await card(page, 2).getByRole('textbox', { name: 'Reply' }).fill('Keep the word “first”.');
+  await card(page, 2).getByRole('button', { name: 'Reply' }).click();
+  await expect(card(page, 2)).toContainText('You: Keep the word “first”.');
+  await expect(card(page, 2).getByRole('textbox', { name: 'Reply' })).toHaveValue('');
+  await agent.call('reply_to_comment', { comment_id, text: 'Only this word?' });
+  await expect(card(page, 2)).toContainText('Claude Code replied');
+  await agent.propose(id, 2, 'The first.', { comment_id });
+  await expect(card(page, 2)).toContainText('Proposal ready');
+
+  await card(page, 2).getByRole('button', { name: 'Close the comment' }).click();
+  await expect(card(page, 2)).toContainText('Closed: by you');
+  await page.reload();
+  await expect(editor(page)).toBeVisible();
+  await expect(card(page, 2)).toHaveCount(0);
+  await page.locator('.document .menu summary').click();
+  await page.getByRole('button', { name: 'Show closed comments' }).click();
+  await expect(card(page, 2)).toContainText('Closed: by you');
+});
+
+test('D0.3.3 an out-of-date proposal shows where the texts disagree and cannot be accepted', async ({
+  page,
+}) => {
+  const id = await open(page, TEXT);
+  const agent = await Agent.connect(page, 'Claude Code');
+  const comment_id = await comment(page, 2, 'Shorter, please.');
+  await agent.propose(id, 2, 'The first paragraph.', { comment_id });
+  await expect(card(page, 2)).toContainText('Proposal ready');
+  await type(page, 'The first paragraph has some words in it.', ' Mine');
+  await expect(card(page, 2)).toContainText('Proposal out of date');
+  await review(page, 'Claude Code');
+  await expect(page.getByRole('button', { name: 'Accept' })).toBeDisabled();
+  await expect(change(page)).toContainText('The text and the proposal disagree here');
+  await expect(change(page).locator('del').first()).toContainText('has some words in it. Mine');
+  await page.getByRole('button', { name: 'Reject' }).click();
+  if (isPhone(page)) await expect(page.getByText('Rejected by you.')).toBeVisible();
+  else await expect(card(page, 2)).toContainText('Proposal rejected');
+});
+
+test('D0.3.5 a text that has changed since is not accepted before the user sees it', async ({
+  page,
+}) => {
+  await page.route('**/api/events', (route) => route.abort());
+  const id = await open(page, TEXT);
+  const agent = await Agent.connect(page, 'Claude Code');
+  const comment_id = await comment(page, 2, 'Shorter, please.');
+  await agent.propose(id, 2, 'The first paragraph.', { comment_id });
+  await page.goto(`/proposals/1`);
+  await expect(change(page)).toBeVisible();
+
+  const text = TEXT.replace('The end.', 'The end, changed on another device.');
+  const { draft_revision } = await read(page, id);
+  await ask(page, 'PUT', `/api/documents/${id}/draft`, { text, draft_revision });
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await expect(
+    page.getByText('Not accepted: the text was changed.', { exact: false }),
+  ).toBeVisible();
+  expect((await read(page, id)).text).toBe(text);
+
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await expect(page.getByText(/^(Accepted\.|Closed: accepted)$/)).toBeVisible();
+  const accepted = text.replace(
+    'The first paragraph has some words in it.',
+    'The first paragraph.',
+  );
+  expect((await read(page, id)).text).toBe(accepted);
+});
+
+test('UC-5 the user chooses between the proposals of two agents', async ({ page }) => {
+  test.skip(isPhone(page), 'the list of proposals leads to each of them');
+  const id = await open(page, TEXT);
+  const [first, second] = [await Agent.connect(page, 'One'), await Agent.connect(page, 'Two')];
+  const comment_id = await comment(page, 2, 'Shorter, please.');
+  await first.propose(id, 2, 'The first paragraph.', { comment_id });
+  await second.propose(id, 2, 'A paragraph.', { comment_id });
+  await review(page, 'One');
+  await expect(change(page).locator('ins')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Review: the proposal of Two' }).click();
+  await expect(change(page).locator('ins')).toContainText('A paragraph.');
+  await expect(change(page)).toHaveCount(1);
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await expect(card(page, 2)).toContainText('Closed: accepted');
+  await expect(editor(page).locator('p').first()).toHaveText('A paragraph.');
+  expect(await ask(page, 'GET', '/api/proposals')).toEqual([]);
+});
+
+test('UC-5 a proposal without a comment has a card beside the changed block', async ({ page }) => {
+  const id = await open(page, TEXT);
+  const agent = await Agent.connect(page, 'Claude Code');
+  await agent.propose(id, 5, '| Room | Seats |\n| ---- | ----: |\n| Red  |    20 |', {
+    note: 'The blue room is gone.',
+  });
+  const proposal = page.getByRole('region', { name: 'Proposal for block 5' });
+  await expect(proposal).toContainText('Claude Code: The blue room is gone.');
+  await review(page, 'Claude Code');
+  await expect(change(page).locator('del')).toHaveText(['Blue', '10']);
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await expect.poll(async () => (await read(page, id)).text).not.toContain('Blue');
+  await expect(proposal).toHaveCount(0);
+});
+
+test('UC-6 a closed comment whose block was deleted is reopened on another one', async ({
+  page,
+}) => {
+  const id = await open(page, TEXT);
+  await comment(page, 3, 'Shorter, please.');
+  const text = TEXT.replace('The second one is about something else.\n\n', '');
+  const { draft_revision } = await read(page, id);
+  const draft = { text, draft_revision };
+  await ask(page, 'POST', `/api/documents/${id}/versions`, { reason: 'saved', draft });
+  await expect(card(page, 3)).toHaveCount(0);
+  await expect(editor(page)).not.toContainText('The second one');
+
+  await page.locator('.document .menu summary').click();
+  await page.getByRole('button', { name: 'Show closed comments' }).click();
+  const closed = page.getByRole('region', { name: 'Comment on deleted block' });
+  await expect(closed).toContainText('Closed: its block was deleted');
+  await expect(closed).toContainText('The second one is about something else.');
+  await closed.getByRole('button', { name: 'Reopen' }).click();
+  await expect(page.getByText('Press the number of the block for this comment')).toBeVisible();
+  await number(page, 2).click();
+  await expect(card(page, 2)).toContainText('Open');
+  await expect(card(page, 2)).toContainText('Shorter, please.');
+});
+
+test('UC-4 a comment that could not be sent is not lost', async ({ page }) => {
+  await open(page, TEXT);
+  await number(page, 2).click();
+  const field = page.getByPlaceholder('Write what to change');
+  await field.fill('A long thought.');
+  await page.route('**/comments', (route) => route.abort());
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText(/^Not sent\./)).toBeVisible();
+  await expect(field).toHaveValue('A long thought.');
+  await page.unroute('**/comments');
+
+  // The session ends, and the user signs in again.
+  await ask(page, 'POST', '/api/logout-all');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await signIn(page);
+  await number(page, 2).click();
+  await expect(field).toHaveValue('A long thought.');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(card(page, 2)).toContainText('A long thought.');
+  await number(page, 3).click();
+  await expect(field).toHaveValue('');
+});
+
+test('UC-3 a change from another device appears without moving the cursor', async ({ page }) => {
+  const id = await open(page, TEXT);
+  await type(page, 'The end.', ' Mine');
+  await expect(status(page)).toHaveText('Saved');
+  const { text, draft_revision } = await read(page, id);
+  const other = text.replace('The first paragraph', 'The 1st paragraph');
+  await ask(page, 'PUT', `/api/documents/${id}/draft`, { text: other, draft_revision });
+  await expect(editor(page)).toContainText('The 1st paragraph');
+  await page.keyboard.type(' too');
+  await expect(status(page)).toHaveText('Saved');
+  expect((await read(page, id)).text).toBe(other.replace('The end. Mine', 'The end. Mine too'));
+});
+
+test('UC-10 the list of proposals leads to each of them and follows the changes', async ({
+  page,
+}) => {
+  const id = await open(page, TEXT);
+  const agent = await Agent.connect(page, 'Claude Code');
+  await agent.propose(id, 2, 'The first paragraph.', { note: 'Shorter.' });
+  await leave(page);
+  await page
+    .getByRole('navigation')
+    .getByRole('link', { name: /^Proposals/ })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Proposals' })).toBeVisible();
+  await expect(
+    page.getByText('1 waiting. Documents do not change', { exact: false }),
+  ).toBeVisible();
+  const second = await agent.propose(id, 6, 'The very end.', { note: 'Clearer.' });
+  await expect(page.getByRole('row', { name: /Clearer\./ })).toBeVisible();
+  if (!isPhone(page)) {
+    await expect(page.getByRole('row', { name: /Clearer\./ }).locator('ins')).toHaveText('very ');
+  }
+
+  await page
+    .getByRole('row', { name: /Clearer\./ })
+    .getByRole('link', { name: /^Review/ })
+    .click();
+  await expect(page.getByRole('button', { name: 'Accept' })).toBeVisible();
+  await expect(change(page).locator('ins')).toHaveText('very ');
+  await ask(page, 'POST', `/api/proposals/${second}/reject`);
+  await expect(page.getByText('Rejected by you.', { exact: false })).toBeVisible();
+  const review = await ask<Review>(page, 'GET', `/api/proposals/${second}`);
+  expect(review.state).toBe('rejected');
+});
+
+test('UC-2 a change from elsewhere does not disturb the user in the library', async ({ page }) => {
+  await open(page, TEXT);
+  await leave(page);
+  const rows = page.getByRole('main').getByRole('row');
+  await rows.filter({ hasText: 'Concept' }).locator('summary').click();
+  await page.getByRole('button', { name: 'Rename' }).click();
+  await page.keyboard.type('New na');
+  await ask<DocumentText>(page, 'POST', '/api/documents', { name: 'Another', folder_id: null });
+  await page.waitForTimeout(500);
+  await page.keyboard.type('me');
+  await page.keyboard.press('Enter');
+  await expect(rows.filter({ hasText: 'New name' })).toBeVisible();
+  await expect(rows.filter({ hasText: 'Another' })).toBeVisible();
+});

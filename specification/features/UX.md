@@ -18,7 +18,7 @@ This file describes what the user sees and does in the prototype. Marks such as 
 | --- | --- |
 | Sign-in | One password field (A7). |
 | Library | The folder tree and the trash. On a computer it is the left panel; on a phone it is a separate page. |
-| Document | The editor in the middle; comments beside the paragraphs they belong to; history and download buttons. |
+| Document | The editor in the middle with a number beside every block; comments beside the blocks they belong to, or under them on a narrow screen; history and download buttons. |
 | Proposal review | The diff between the current text and the proposal, with Accept and Reject. On a computer it is part of the Document screen: the changes are marked in the text, and the buttons are in the comment beside it. On a phone it is a separate page. Shown in formatted text, with a switch to Markdown (A14). |
 | Pending proposals | All proposals waiting for a decision, across the library. |
 | History | The list of versions with author and time, comparison of two versions, rollback. |
@@ -64,7 +64,7 @@ If a device is lost, the user opens Settings on another one and signs out that d
 
 This is the main use case.
 
-1. The user selects a paragraph, or any other block such as a heading, list or table (A2), and chooses "Comment".
+1. The user selects a paragraph, or any other block such as a heading, list or table (A2), by pressing the number beside it.
 2. The user writes an instruction, for example "Make this shorter and drop the second example", and sends it.
 3. The comment appears beside the paragraph with the status "Waiting for Tiro", then "Tiro is working".
 4. The status changes to "Proposal ready" without a page reload. The user continues with UC-5.
@@ -77,12 +77,13 @@ This is the main use case.
 
 ### UC-5. Review a proposal
 
-1. The user opens the proposal from the comment, the chat or the list of pending proposals. On a computer the document opens at the changed text; on a phone the review page opens (A14).
+1. The user opens the proposal with "Review" in the comment, the chat or the list of pending proposals. On a computer the document opens at the changed text; on a phone the review page opens (A14).
 2. The user sees the instruction, the agent's name and the diff against the current text. On a computer the diff is in the document itself, in place of the changed blocks, and the rest of the document stays visible. On a phone the page shows only the changed blocks and a link to the whole document.
 3. The user accepts. The document shows the new text, the history gets a version with the agent as author, and the comment closes.
 
 - **The user rejects:** the document does not change. The comment stays open, so the user can reply with a more precise instruction (A5).
 - **The document changed after the proposal was made, in other paragraphs:** the diff is shown against the current text and the proposal can be accepted as usual (A3).
+- **The changes became different after the user opened them:** nothing is accepted. The new changes are shown, and the user can accept them.
 - **The same paragraph, list item or table row was changed:** the proposal is marked "Out of date" and Accept is disabled. The user sees where the two texts disagree and can choose "Ask for a new proposal" (A3). Tiro then answers in the same comment or in the chat. For a proposal that an external agent made without a comment, only Reject is available.
 - **Several agents answered the comment:** the comment lists their proposals with the agents' names, and the text shows the changes of the selected one. Accepting one rejects the others (A5).
 - **The proposal has no comment:** the instruction, if there is one, and the buttons are in a card beside the first changed block.
@@ -94,7 +95,7 @@ This is the main use case.
 2. Tiro reads the whole thread and returns a new proposal or a reply (A5).
 3. A new proposal replaces the pending one from the same agent, so an agent never has two proposals waiting in one comment (A5).
 
-The user can close a comment at any time without accepting anything (A5). Closed comments are hidden by default and can be shown, with the reason they were closed.
+The user can close a comment at any time without accepting anything (A5). Closed comments are hidden by default and can be shown from the document's menu, with the reason they were closed. A comment that closes while its document is open stays there with "Reopen" until the user leaves the document.
 
 The user can reopen a closed comment. If its paragraph no longer exists, the user first chooses another one. Reopening does not start Tiro; a reply does.
 

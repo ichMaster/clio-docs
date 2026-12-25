@@ -139,37 +139,37 @@ def test_d0_3_2_changes_of_different_units_are_merged(
             "one paragraph",
             ("One", "1"),
             ("paragraph", "text"),
-            Conflict("One text.", "1 paragraph."),
+            Conflict("One text.", "1 paragraph.", 2),
         ),
         (
             "one item",
             ("second", "2nd"),
             ("a line", "two lines"),
-            Conflict("- second\n  with two lines", "- 2nd\n  with a line"),
+            Conflict("- second\n  with two lines", "- 2nd\n  with a line", 3),
         ),
         (
             "one row",
             ("| 10 ", "| 11 "),
             ("Blue", "Navy"),
-            Conflict("| Navy  | 10    |", "| Blue  | 11    |"),
+            Conflict("| Navy  | 10    |", "| Blue  | 11    |", 4),
         ),
         (
             "deleted here, edited there",
             ("The end.\n", ""),
             ("The end", "An end"),
-            Conflict("An end.", ""),
+            Conflict("An end.", "", 5),
         ),
         (
             "edited here, deleted there",
             ("- second", "- 2nd"),
             ("- second\n  with a line\n", ""),
-            Conflict("", "- 2nd\n  with a line"),
+            Conflict("", "- 2nd\n  with a line", 3),
         ),
         (
             "new text inside something that was deleted",
             ("- first\n", "- first\n- new\n"),
             ("- first\n- second\n  with a line\n- third\n\n", ""),
-            Conflict("", "- first\n- new\n- second\n  with a line\n- third"),
+            Conflict("", "- first\n- new\n- second\n  with a line\n- third", 3),
         ),
     ],
 )
@@ -217,7 +217,7 @@ def test_new_numbers_of_a_list_are_no_change() -> None:
 
 def test_new_text_that_would_become_a_part_of_other_new_text_is_a_conflict() -> None:
     result = merge("one\n", "one\n\n```\nnever closed\n", "one\n\ntwo\n")
-    assert result == Merge(None, (Conflict("```\nnever closed", "two"),))
+    assert result == Merge(None, (Conflict("```\nnever closed", "two", 2),))
 
 
 def test_the_same_text_on_both_sides() -> None:

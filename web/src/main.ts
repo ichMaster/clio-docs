@@ -7,9 +7,14 @@ import { api, ApiFailure, type Tree } from './api';
 import type { App, Page } from './app';
 import { h } from './dom';
 import { Savers } from './editor/saver';
+import { type Change, LiveUpdates } from './events';
+import { isDragging } from './library/drag';
+import { oneAtATime } from './oneAtATime';
 import { documentPage } from './pages/document';
 import { historyPage } from './pages/history';
 import { libraryPage, missingPage } from './pages/library';
+import { proposalPage } from './pages/proposal';
+import { proposalsPage } from './pages/proposals';
 import { settingsPage } from './pages/settings';
 import { signInPage } from './pages/signIn';
 import { trashPage } from './pages/trash';
@@ -52,6 +57,7 @@ const app: App = {
   signedOut: showSignIn,
 };
 const shell = new Shell(app);
+const live = new LiveUpdates(changed, isSignedIn);
 
 function show(title: string, content: HTMLElement): void {
   document.title = title === '' ? 'Clio Docs' : `${title} — Clio Docs`;
@@ -74,6 +80,7 @@ function showUnsaved(): void {
 
 function showSignIn(): void {
   turn++;
+  live.stop();
   leavePage();
   show(
     'Sign in',
@@ -103,6 +110,7 @@ async function open({ isSamePage = false } = {}): Promise<void> {
     const answer = await api.tree();
     if (mine !== turn) return;
     tree = answer;
+    live.start();
     kept?.refresh?.();
     next = kept ?? (await makePage(readAddress(location.pathname)));
   } catch (failure) {
@@ -126,6 +134,59 @@ async function open({ isSamePage = false } = {}): Promise<void> {
   else root.querySelector<HTMLElement>('main h1')?.focus();
 }
 
+/** After the server refused the event stream: whether this device is still signed in. */
+async function isSignedIn(): Promise<boolean> {
+  try {
+    await api.tree();
+  } catch (failure) {
+    if (!(failure instanceof ApiFailure)) throw failure;
+    if (failure.code === 'not_signed_in') {
+      showSignIn();
+      return false;
+    }
+  }
+  return true;
+}
+
+function changed(change: Change): void {
+  page?.changed?.(change);
+  // A document is saved every few seconds while the user types. Only the library shows the time.
+  const isShown = readAddress(location.pathname).page === 'library';
+  if (change.name !== 'document.changed' || isShown) void follow();
+}
+
+/** Show the library as it is now, without disturbing what the user is doing. */
+const follow = oneAtATime(async () => {
+  const mine = turn;
+  let answer: Tree;
+  try {
+    answer = await api.tree();
+  } catch (failure) {
+    if (!(failure instanceof ApiFailure)) throw failure;
+    return; // the connection is lost, and the next one begins with `ready`
+  }
+  if (mine !== turn || JSON.stringify(answer) === JSON.stringify(tree)) return;
+  const address = readAddress(location.pathname);
+  const isLibrary = address.page === 'library';
+  if (isDragging() || (isLibrary && isBusy())) {
+    setTimeout(() => void follow(), 1_000);
+    return;
+  }
+  tree = answer;
+  if (!page) return;
+  if (isLibrary) page = libraryPage(app, address.folder);
+  else page.refresh?.();
+  shell.update(address, location.pathname, page.element);
+  show(page.title, shell.element);
+});
+
+/** Whether the user is typing or choosing something on the library page. */
+function isBusy(): boolean {
+  const open =
+    'main :is(input, textarea, select):focus, .menu[open], .import:not([hidden]), dialog';
+  return document.querySelector(open) !== null;
+}
+
 function makePage(address: Address): Page | Promise<Page> {
   switch (address.page) {
     case 'library':
@@ -138,6 +199,10 @@ function makePage(address: Address): Page | Promise<Page> {
       return documentPage(app, address.document);
     case 'history':
       return historyPage(app, address.document);
+    case 'proposals':
+      return proposalsPage(app);
+    case 'proposal':
+      return proposalPage(app, address.proposal);
   }
 }
 

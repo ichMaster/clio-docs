@@ -11,16 +11,18 @@ const MARGIN = 8; // pixels between the list and the edge of the screen
 type MenuItem = readonly [text: string, action: (() => void) | string, kind?: string];
 
 /** A button that opens a list of actions. An action is a function or the address of a download. */
-export function menu(label: string, items: MenuItem[]): HTMLElement {
+export function menu(label: string, items: (MenuItem | HTMLElement)[]): HTMLElement {
   const button = h('summary', { class: 'button', 'aria-label': label }, 'Actions');
   const list = h(
     'div',
     { class: 'menu-items' },
-    ...items.map(([text, action, kind = '']) =>
-      typeof action === 'string'
+    ...items.map((item) => {
+      if (item instanceof HTMLElement) return item;
+      const [text, action, kind = ''] = item;
+      return typeof action === 'string'
         ? h('a', { href: action, download: true, class: kind }, text)
-        : h('button', { type: 'button', class: kind, onclick: action }, text),
-    ),
+        : h('button', { type: 'button', class: kind, onclick: action }, text);
+    }),
   );
   const element = h('details', { class: 'menu' }, button, list);
   element.addEventListener('toggle', () => {
