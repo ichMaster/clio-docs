@@ -22,6 +22,7 @@ import { blockOf, partsOf, SETTLE } from './review';
 
 const GAP = 10; // pixels between cards
 const NEW = 'new comment'; // the name of the block that the user has chosen
+const NOT_SAVED = 'The changes can be shown when your text is saved.';
 const CHOOSE_ANOTHER = 'The block was deleted. Press the number of another one.';
 
 interface Item {
@@ -38,8 +39,9 @@ interface Item {
 interface Reviewed {
   review: Review;
   signature: string;
-  /** Whether the user has had the time to see the changes. */
+  /** Whether the changes are on the screen, and the user has had the time to see them. */
   isSettled: boolean;
+  elements: HTMLElement[];
   /** The shown changes by the number of the block that each of them hides. */
   replaced: Map<number, HTMLElement>;
 }
@@ -139,6 +141,12 @@ export class Comments {
 
   /** The editor shows a newer text of the server. */
   replaced(): void {
+    // The changes are attached to the blocks beside them, and go when such a block is exchanged.
+    if (this.reviewed?.elements.some((element) => !element.isConnected)) {
+      clearTimeout(this.timer);
+      Object.assign(this.reviewed, { signature: '', isSettled: false, replaced: new Map() });
+      this.editor?.insert([]);
+    }
     this.place();
     if (this.form.hidden || this.reopened || this.editor?.anchors().has(NEW)) return;
     this.label.textContent = CHOOSE_ANOTHER;
@@ -187,8 +195,10 @@ export class Comments {
   /** Show the changes of a proposal in the text, or on a page of its own on a phone. */
   async review(id: number): Promise<void> {
     if (phone().matches) return this.app.go(pathOf.proposal(id));
-    await this.saver.save();
+    const isSaved = await this.saver.save();
     this.hide();
+    if (!this.editor) return; // the user has to choose between two texts, or has left the page
+    if (!isSaved) return this.app.notify(NOT_SAVED);
     let review = await api.proposal(id);
     if (review.draft_revision !== this.saver.revision) {
       await this.check();
@@ -503,6 +513,7 @@ export class Comments {
 
   /** Mark in the text what the proposal changes. */
   private showReview(review: Review, isNew = false): void {
+    if (!this.editor) return;
     if (review.state !== 'pending') {
       this.hide();
       this.app.notify(`This proposal is no longer waiting. ${proposalText(review)}`);
@@ -528,9 +539,10 @@ export class Comments {
       if (replaces !== undefined) replaced.set(replaces, element);
       return { element, replaces, after };
     });
-    const reviewed = { review, signature, isSettled: false, replaced };
+    const elements = inserts.map(({ element }) => element);
+    const reviewed = { review, signature, isSettled: false, elements, replaced };
     this.reviewed = reviewed;
-    this.editor?.insert(inserts);
+    this.editor.insert(inserts);
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       reviewed.isSettled = true;

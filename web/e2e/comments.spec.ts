@@ -311,6 +311,62 @@ test('D0.3.5 a text that has changed since is not accepted before the user sees 
   expect((await read(page, id)).text).toBe(accepted);
 });
 
+test('D0.3.5 a proposal can only be accepted while its changes are on the screen', async ({
+  page,
+}) => {
+  test.skip(isPhone(page), 'on a phone a proposal has a page of its own');
+  const id = await open(page, TEXT);
+  const agent = await Agent.connect(page, 'Claude Code');
+  const comment_id = await comment(page, 3, 'Shorter, please.');
+  await agent.propose(id, 3, 'The second one is short.', { comment_id });
+  await review(page, 'Claude Code');
+  const accept = page.getByRole('button', { name: 'Accept' });
+  await expect(accept).toBeEnabled();
+
+  // Another device changes the block above, where the shown changes are attached.
+  let isSeen = false;
+  await page.route('**/api/proposals/*', async (route) => {
+    await expect(accept).toBeDisabled();
+    isSeen = true;
+    await route.continue();
+  });
+  const { draft_revision } = await read(page, id);
+  const other = TEXT.replace('has some words', 'has other words');
+  await ask(page, 'PUT', `/api/documents/${id}/draft`, { text: other, draft_revision });
+  await expect(editor(page)).toContainText('has other words');
+  await expect(accept).toBeEnabled();
+  await expect(change(page).locator('ins')).not.toHaveCount(0);
+  expect(isSeen).toBe(true);
+});
+
+test('D0.3.5 after a choice between two texts the user has to look at the proposal again', async ({
+  page,
+}) => {
+  test.skip(isPhone(page), 'on a phone a proposal has a page of its own');
+  const id = await open(page, TEXT);
+  const agent = await Agent.connect(page, 'Claude Code');
+  const comment_id = await comment(page, 3, 'Shorter, please.');
+  await agent.propose(id, 3, 'The second one is short.', { comment_id });
+  const button = page.getByRole('button', { name: 'Review: the proposal of Claude Code' });
+  await expect(button).toBeVisible();
+  // This page hears nothing about the text of the other device.
+  await page.route('**/api/events', (route) => route.abort());
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  const { draft_revision } = await read(page, id);
+  const other = TEXT.replace('The end.', 'The end there.');
+  await ask(page, 'PUT', `/api/documents/${id}/draft`, { text: other, draft_revision });
+  await type(page, 'The first paragraph has some words in it.', ' Mine');
+  await button.click();
+  await page.getByRole('button', { name: 'Keep my text' }).click();
+  await expect(editor(page)).toContainText('in it. Mine');
+  await expect(button).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Accept' })).toHaveCount(0);
+  await button.click();
+  await expect(change(page).locator('ins')).not.toHaveCount(0);
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await expect(card(page, 3)).toContainText('Closed: accepted');
+});
+
 test('UC-5 the user chooses between the proposals of two agents', async ({ page }) => {
   test.skip(isPhone(page), 'the list of proposals leads to each of them');
   const id = await open(page, TEXT);
