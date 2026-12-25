@@ -30,6 +30,8 @@ class Base(DeclarativeBase):
 
 class UserSession(Base):
     __tablename__ = "user_session"
+    # The event stream of a device knows its session by the id only.
+    __table_args__ = {"sqlite_autoincrement": True}
 
     id: Mapped[int] = mapped_column(primary_key=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)

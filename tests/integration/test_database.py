@@ -24,6 +24,22 @@ def test_the_migrations_can_run_again(tmp_path: Path) -> None:
         database.close()
 
 
+def test_the_devices_stay_signed_in_after_the_change_of_their_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database = Database(tmp_path / "clio.db")
+    upgrade = command.upgrade
+    with monkeypatch.context() as before:
+        before.setattr(command, "upgrade", lambda config, _: upgrade(config, "0003"))
+        database.migrate()
+    device = (7, "hash", "Phone", "2027-01-01 12:00:00.000000", "2027-01-02 12:00:00.000000")
+    with database.write() as db:
+        db.execute(text(f"INSERT INTO user_session VALUES {device}"))
+    database.migrate()
+    with database.read() as db:
+        assert db.execute(text("SELECT * FROM user_session")).one() == device
+
+
 def test_wal_and_foreign_keys_are_on_in_every_connection(database: Database) -> None:
     with database.engine.connect() as first, database.engine.connect() as second:
         for connection in (first, second):

@@ -110,6 +110,18 @@ def test_an_ended_session_gets_no_more_events(
     assert user.get("/api/events").status_code == 401
 
 
+def test_a_new_session_does_not_give_an_ended_one_its_events_back(
+    user: httpx2.Client, events: Next, address: str
+) -> None:
+    with httpx2.Client(base_url=address, headers={"Origin": address}) as other:
+        other.post("/api/login", json={"password": PASSWORD})
+        other.post("/api/logout-all")
+        other.post("/api/login", json={"password": PASSWORD})
+        other.post("/api/folders", json={"name": "Notes"})
+    with pytest.raises(EOFError):
+        events()
+
+
 def test_a_quiet_stream_shows_that_it_is_alive(
     user: httpx2.Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
