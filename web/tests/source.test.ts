@@ -56,6 +56,11 @@ describe('D0.2.1 an edited block changes as little as possible', () => {
     expect(await edited(text, replace('one', 'seven'))).toBe(text.replace('one', 'seven'));
   });
 
+  test('a table keeps them also with a space at the end of a cell', async () => {
+    const text = '| Name   | Value |\n| ------ | ----: |\n| one    | 1     |\n|two|2|\n';
+    expect(await edited(text, replace('one', 'one more '))).toBe(text.replace('one', 'one more'));
+  });
+
   test('a list keeps its marks, its numbers and the empty lines between items', async () => {
     const text = '1. first\n1. second\n\n1. third\n   * deep\n     line\n';
     expect(await edited(text, replace('second', 'other'))).toBe(text.replace('second', 'other'));
@@ -90,6 +95,37 @@ describe('D0.2.1 an edited block changes as little as possible', () => {
     const text = '\ufeff# Title\r\n\r\n- one\r\n- two\r\n\r\ntext\r\n';
     expect(await edited(text, replace('two', 'three'))).toBe(text.replace('two', 'three'));
     expect(await edited(text, addAfter('text', 'more'))).toBe(`${text}\r\nmore\r\n`);
+  });
+});
+
+describe('typed text is stored as it was typed', () => {
+  test.each([
+    'https://example.com/a_b and www.example.com',
+    'me@example.com',
+    'R&D and AT&T; 1 < 2',
+    '2 * 3 * 4, ~5 km, _x and a `',
+    'see [[Another document]] or [this](that',
+    'a \\',
+  ])('%s', async (typed) => {
+    expect(await edited('one\n\ntwo\n', replace('one', typed))).toBe(`${typed}\n\ntwo\n`);
+  });
+
+  test.each([
+    ['*x* and *y*', '\\*x* and \\*y*'],
+    ['&copy; and <b>', '\\&copy; and \\<b>'],
+    ['# x', '\\# x'],
+  ])('what would become a mark is escaped: %s', async (typed, stored) => {
+    expect(await edited('one\n\ntwo\n', replace('one', typed))).toBe(`${stored}\n\ntwo\n`);
+  });
+
+  test('without the space in front of the next word', async () => {
+    expect(await edited('one\n\ntwo\n', replace('one', 'one '))).toBe('one\n\ntwo\n');
+    expect(await edited('# one\n\ntwo\n', replace('one', 'one more '))).toBe('# one more\n\ntwo\n');
+    expect(await edited('one\n\ntwo\n', replace('two', ' two'))).toBe('one\n\ntwo\n');
+    expect(await edited('- a\n  - b\n', replace('b', 'b c '))).toBe('- a\n  - b c\n');
+    expect(await edited('one\n\ntwo\n', replace('one', 'one &#x20;'))).toBe(
+      'one \\&#x20;\n\ntwo\n',
+    );
   });
 });
 

@@ -145,12 +145,16 @@ function changesOf(from: string[], to: string[]): { start: number; end: number; 
       }
       continue;
     }
-    if (!last) changes.push((last = { start: place, end: place, text: '' }));
+    const parts = to.slice(other, other + (added ? count : 0));
+    const space = parts.at(-1);
+    if (!last && space?.trim() === '' && space === from[place - 1]) {
+      // A word that is typed at the end of a table cell comes before the padding, not after it.
+      changes.push((last = { start: place - 1, end: place - 1, text: '' }));
+      parts.unshift(...parts.splice(-1));
+    } else if (!last) changes.push((last = { start: place, end: place, text: '' }));
     if (removed) last.end = place += count;
-    else {
-      last.text += to.slice(other, other + count).join('');
-      other += count;
-    }
+    last.text += parts.join('');
+    other += parts.length;
   }
   return changes;
 }

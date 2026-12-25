@@ -7,6 +7,8 @@ import { blocksOf } from './blocks';
 import { carry, cut, join, origins, type Parts, partLists, type WrittenBlock } from './source';
 
 const BOM = '\ufeff';
+/** A block with more escaped characters keeps them, because each has to be tried. */
+const MANY_MARKS = 40;
 
 /**
  * Turns the editor's document back into Markdown.
@@ -19,6 +21,7 @@ export class MarkdownSource {
   private readonly newline: string;
   private readonly source: Parts;
   private readonly before: string[];
+  private readonly hasDefinitions: boolean;
   private readonly cache = new WeakMap<Node, string>();
 
   constructor(
@@ -28,6 +31,7 @@ export class MarkdownSource {
     this.bom = original.startsWith(BOM) ? BOM : '';
     const text = original.slice(this.bom.length);
     this.newline = text.includes('\r\n') ? '\r\n' : '\n';
+    this.hasDefinitions = /^ {0,3}\[[^\]]+\]:/m.test(text);
     this.before = this.written(ctx.get(editorViewCtx).state.doc);
     const blocks = blocksOf(text, ctx.get(remarkCtx).parse(text) as Root);
     // If the numbers differ, no block can be told from another: the text is kept as one block.
@@ -106,10 +110,27 @@ export class MarkdownSource {
   private write(node: Node): string {
     let written = this.cache.get(node);
     if (written === undefined) {
-      written = tidy(node, this.serialize([node]));
+      written = this.plain(tidy(node, this.serialize([node])));
       this.cache.set(node, written);
     }
     return written;
+  }
+
+  /**
+   * Without the backslashes that change nothing. Milkdown puts one in front of every character that
+   * could be a mark, as in `2 \* 3`.
+   */
+  private plain(written: string): string {
+    // `[x]` becomes a link when the document has a definition for it, which this block cannot tell.
+    const marks = this.hasDefinitions ? /\\[\\*_~`<(&]/g : /\\(?:[\\*_~`<(&]|\[(?!\^))/g;
+    const places = [...written.matchAll(marks)].map(({ index }) => index);
+    if (places.length === 0 || places.length > MANY_MARKS) return written;
+    const parse = this.ctx.get(parserCtx);
+    const meant = parse(written);
+    return places.reduceRight((text, place) => {
+      const shorter = text.slice(0, place) + text.slice(place + 1);
+      return parse(shorter).eq(meant) ? shorter : text;
+    }, written);
   }
 
   private serialize(nodes: Node[]): string {
