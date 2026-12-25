@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Interface
+node_modules/
+playwright-report/
+test-results/
+
+# macOS
+.DS_Store

@@ -1,0 +1,46 @@
+# Every push and pull request: the gates from CLAUDE.md §Gates, and the Docker image.
+# No secret is stored here, and nothing calls Claude.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  gates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.10.5"
+          enable-cache: true
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install the server's packages
+        run: uv sync --frozen
+      - name: Install the interface's packages and the test browser
+        run: npm --prefix web ci && npm --prefix web exec -- playwright install --with-deps chromium
+      - name: D0.1.7 All commands in CLAUDE.md §Gates succeed on a fresh copy
+        run: python3 tools/gates.py
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Build the image
+        run: docker build --tag clio-docs:check .
+      - name: The container starts and /health answers
+        run: tools/check_container.sh clio-docs:check

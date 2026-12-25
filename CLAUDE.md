@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-This is a **spec-first repository with no application code yet**: no build, no lint, no tests. Phase v0.1 of the roadmap creates them. What exists is the specification, the development pipeline in `.claude/skills/` (described in [docs/PIPELINE.md](docs/PIPELINE.md)) and `tools/claude_time.py`.
+Clio Docs is built phase by phase from its specification; the **Status:** lines in [specification/ROADMAP.md](specification/ROADMAP.md) say which phase is being built. The development pipeline is in `.claude/skills/` and described in [docs/PIPELINE.md](docs/PIPELINE.md).
 
 The specification is the source of truth. Read it before writing code:
 
@@ -57,18 +57,26 @@ One FastAPI process (one uvicorn worker) hosts the REST API, SSE, the MCP server
 
 ## Gates
 
-The skills refer to this section. A commit with code needs every gate that exists to be green. Phase v0.1 creates the gates and records the exact commands here, including how to run a single test; until then a gate without a command is `n/a`.
+The skills refer to this section. A commit with code needs every gate to be green. `python3 tools/gates.py` runs all commands of the table at the same time and prints the output of those that fail; it and CI read the commands from this table.
 
 | Gate | Command |
 | --- | --- |
-| Formatting and lint, server and interface | recorded in v0.1 |
-| TypeScript type check | recorded in v0.1 |
-| Server tests (pytest: `tests/unit`, `tests/contract`, `tests/integration`) | recorded in v0.1 |
-| Interface tests (Vitest: `web/tests`) | recorded in v0.1 |
-| Browser tests (Playwright: `web/e2e`) | recorded in v0.1 |
-| Ticked DoD items have tests | `python3 tools/check_criteria.py` (written in v0.1) |
+| Formatting and lint, server | `uv run ruff format --check . && uv run ruff check .` |
+| Formatting and lint, interface | `npm --prefix web run format:check && npm --prefix web run lint` |
+| TypeScript type check | `npm --prefix web run typecheck` |
+| Server tests (`tests/unit`, `tests/contract`, `tests/integration`) | `uv run pytest` |
+| Interface tests (Vitest: `web/tests`) | `npm --prefix web test` |
+| Browser tests (Playwright: `web/e2e`), builds the interface first | `npm --prefix web run e2e` |
+| Ticked DoD items have tests | `python3 tools/check_criteria.py` |
 
-CI (`.github/workflows/ci.yml`) runs the same gates on every push, builds the Docker image and requests `/health`. The gates never call Claude and need no network or secret. The **Live** checks have a separate command, recorded here in v0.4; it uses the owner's Claude subscription.
+Before the first run: `uv sync`, `npm --prefix web ci`, `npm --prefix web exec -- playwright install chromium`.
+
+- One server test: `uv run pytest tests/unit/test_gates.py -k d0_1_7`.
+- One interface test: `npm --prefix web test -- tests/dates.test.ts -t "D0.1.6"`.
+- One browser test: `npm --prefix web run e2e -- pages.spec.ts -g "the page opens"`.
+- Correct the formatting: `uv run ruff format . && npm --prefix web run format`.
+
+CI (`.github/workflows/ci.yml`) runs the same gates on every push, builds the Docker image and requests `/health`. The gates never call Claude and need no network or secret. `tools/check_container.sh <image>` checks a built image. The **Live** checks have a separate command, recorded here in v0.4; it uses the owner's Claude subscription.
 
 ## How to work in this repo
 

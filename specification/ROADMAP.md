@@ -88,8 +88,8 @@ Stand up the repository, the gates and CI before the first feature, then the sma
 - [ ] D0.1.4 The session survives a container restart. A device signed out from another one has to enter the password again.
 - [ ] D0.1.5 A request that changes data gets `403` when its `Origin` header is missing or belongs to another site.
 - [ ] D0.1.6 All interface texts and dates are in English, also in a browser set to Ukrainian.
-- [ ] D0.1.7 All commands in `CLAUDE.md` §Gates succeed on a fresh copy of the repository.
-- [ ] D0.1.8 GitHub Actions runs all checks on every push. The run fails when a test fails and when a ticked DoD item has no test; both are tried on a separate branch.
+- [x] D0.1.7 All commands in `CLAUDE.md` §Gates succeed on a fresh copy of the repository.
+- [x] D0.1.8 GitHub Actions runs all checks on every push. The run fails when a test fails and when a ticked DoD item has no test; both are tried on a separate branch.
 - [ ] D0.1.9 **Manual (owner):** the deployed service opens over HTTPS on a computer and on a phone and accepts the password.
 
 **Tests:** unit — password check, the growing delay, session expiry with a replaced clock; contract — every `/api/*` address without a session, `Origin`, error codes; browser — sign-in, sign-out of another device, texts and dates in a browser set to Ukrainian; CI — the Docker image starts and `/health` answers.

@@ -1,0 +1,14 @@
+# Only what the image needs; everything else, secrets included, stays out.
+*
+!pyproject.toml
+!uv.lock
+!server
+!web
+web/node_modules
+web/dist
+web/tests
+web/e2e
+web/test-results
+web/playwright-report
+**/__pycache__
+**/.env*

@@ -19,7 +19,12 @@ import re
 from datetime import datetime, timedelta
 from pathlib import Path
 
-NOT_A_PROMPT = ("<local-command", "<command-name>/model", "<command-message>model", "[Request interrupted")
+NOT_A_PROMPT = (
+    "<local-command",
+    "<command-name>/model",
+    "<command-message>model",
+    "[Request interrupted",
+)
 
 
 def moment(text):
@@ -56,7 +61,9 @@ def turns(log):
             start = end = moment(event["timestamp"])
             prompt = text
         elif start and not event.get("isMeta"):
-            is_result = event["type"] == "user" and isinstance(event["message"].get("content"), list)
+            is_result = event["type"] == "user" and isinstance(
+                event["message"].get("content"), list
+            )
             if event["type"] == "assistant" or is_result:
                 end = max(end, moment(event["timestamp"]))
     if start:
@@ -64,8 +71,12 @@ def turns(log):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--since", type=moment, help="count turns that started at or after this time")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--since", type=moment, help="count turns that started at or after this time"
+    )
     parser.add_argument("--until", type=moment, help="count turns that started before this time")
     args = parser.parse_args()
 
@@ -73,15 +84,24 @@ def main():
     config = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
     logs = config / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(root))
     found = sorted(turn for log in logs.glob("*.jsonl") for turn in turns(log))
-    found = [t for t in found if (not args.since or t[0] >= args.since) and (not args.until or t[0] < args.until)]
+    found = [
+        t
+        for t in found
+        if (not args.since or t[0] >= args.since) and (not args.until or t[0] < args.until)
+    ]
     if not found:
         raise SystemExit(f"No turns found in {logs}")
 
     total = timedelta()
     for start, end, prompt in found:
         total += end - start
-        words = " ".join(re.sub(r"<(\w+)[^>]*>.*?</\1>", "", prompt, flags=re.S).split()) or prompt.split("\n")[0]
-        print(f"{start:%Y-%m-%d %H:%M}  {(end - start).total_seconds() / 60:6.1f} min  {words[:70]}")
+        words = (
+            " ".join(re.sub(r"<(\w+)[^>]*>.*?</\1>", "", prompt, flags=re.S).split())
+            or prompt.split("\n")[0]
+        )
+        print(
+            f"{start:%Y-%m-%d %H:%M}  {(end - start).total_seconds() / 60:6.1f} min  {words[:70]}"
+        )
     print(f"{'Total':16}  {total.total_seconds() / 60:6.1f} min in {len(found)} turns")
 
 
