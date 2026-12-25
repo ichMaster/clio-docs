@@ -367,6 +367,11 @@ def _change_message(error: ChangeRefused) -> str:
         return f"Block {block} is in two changes. Put everything for one block into one change."
     if error.problem == "no_text":
         return f"The text for block {block} is empty. To remove a block, use the action delete."
+    if error.problem == "joins_neighbours":
+        return (
+            f"Without block {block}, the blocks before and after it would become one, for example "
+            "two lists. Put the text of both into a replacement of one, and delete the other too."
+        )
     return (
         f"With the text for block {block}, a block next to it would become a part of it, for "
         "example because a list goes on or a code fence is not closed. Write the text so that it "

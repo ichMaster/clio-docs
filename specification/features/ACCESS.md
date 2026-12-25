@@ -220,6 +220,7 @@ A missing or revoked token gets `401` for the whole request. All other cases are
 | `create_proposal`: a block is changed twice | Put everything for one block into one change |
 | `create_proposal`: the text for a block is empty | Use `delete` to remove a block |
 | `create_proposal`: a neighbouring block would become a part of the new text, for example after an unclosed code fence | Write a text that stands alone, or replace the other block too |
+| `create_proposal`: without a deleted block, the blocks before and after it would become one, such as two lists | Put the text of both into a replacement of one, and delete the other too |
 
 A proposal made from an older version of the same document is not an error; it is merged as described in [ARCHITECTURE.md](../ARCHITECTURE.md#accepting-a-proposal) (A3).
 

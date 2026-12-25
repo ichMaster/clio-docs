@@ -296,6 +296,12 @@ def test_d0_3_8_every_case_of_the_error_table_has_its_message(
     assert "use the action delete" in proposing(("replace", 1, " \n"))
     assert "a code fence is not closed" in proposing(("replace", 1, "```\nx"))
 
+    text = "Pros:\n\n- cheap\n\nCons:\n\n- old\n"
+    lists = user.post("/api/documents", json={"name": "Lists", "text": text}).json()
+    place = {"document_id": lists["id"], "base_version_id": lists["current_version_id"]}
+    joined = "Without block 3, the blocks before and after it would become one"
+    assert proposing(("delete", 3, ""), **place).startswith(joined)
+
     draft = {"text": "# Plan\n\nThe end.\n", "draft_revision": 1}
     user.put(f"/api/documents/{number}/draft", json=draft)
     assert fails("create_comment", **here, block_index=2) == (

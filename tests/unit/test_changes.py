@@ -99,6 +99,18 @@ def test_changes_that_are_refused(changes: list[Change], expected: tuple[str, in
     assert refused(TEXT, *changes) == expected
 
 
+def test_a_block_between_two_lists_cannot_be_deleted_alone() -> None:
+    text = "Pros:\n\n- cheap\n\nCons:\n\n- old\n"
+    assert refused(text, Change("delete", 3)) == ("joins_neighbours", 3)
+    # The change that is far from the lists is not the wrong one.
+    assert refused(text, Change("replace", 1, "Good:"), Change("delete", 3)) == (
+        "joins_neighbours",
+        3,
+    )
+    both = [Change("replace", 2, "- cheap\n- old"), Change("delete", 3), Change("delete", 4)]
+    assert apply_changes(text, both) == "Pros:\n\n- cheap\n- old\n"
+
+
 @pytest.mark.parametrize("path", SAMPLES, ids=lambda path: path.stem)
 def test_every_block_of_a_sample_can_be_replaced_alone(path: Path) -> None:
     text = path.read_bytes().decode()

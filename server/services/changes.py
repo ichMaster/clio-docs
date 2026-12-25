@@ -17,7 +17,7 @@ class Change:
     text: str = ""
 
 
-Problem = Literal["no_such_block", "changed_twice", "no_text", "joins_block"]
+Problem = Literal["no_such_block", "changed_twice", "no_text", "joins_block", "joins_neighbours"]
 
 
 class ChangeRefused(Exception):
@@ -105,29 +105,38 @@ def apply_changes(text: str, changes: Iterable[Change]) -> str:
         place = places[change.block - 1]
         edits.append(_Edit(place, place + 1, new, block=change.block))
 
-    wrong = 0
+    wrong = edits[0]
     for with_blank_lines in (False, True):
         result, pieces = _edit(text, elements, edits, with_blank_lines)
         found = {
             (element.kind, element.start, element.end) for element in parts_of(result).elements
         }
+        kept = [(piece, piece.part) for piece in pieces if piece.part is not None]
         lost = next(
             (
-                i
-                for i, piece in enumerate(pieces)
-                if piece.part is not None
-                and (elements[piece.part].kind, piece.start, piece.end) not in found
+                (part, any(start == piece.start for _, start, _ in found))
+                for piece, part in kept
+                if (elements[part].kind, piece.start, piece.end) not in found
             ),
             None,
         )
         if lost is None:
             return result
-        # The nearest edit is the one that took the block in.
-        nearest = min(
-            (abs(i - lost), i, piece.edit) for i, piece in enumerate(pieces) if piece.edit
-        )
-        wrong = nearest[2].block
-    raise ChangeRefused("joins_block", wrong, len(places))
+        wrong = _cause(edits, *lost)
+    problem: Problem = "joins_block" if wrong.text else "joins_neighbours"
+    raise ChangeRefused(problem, wrong.block, len(places))
+
+
+def _cause(edits: list[_Edit], part: int, goes_on: bool) -> _Edit:
+    """The edit because of which a part is no longer there as it was.
+
+    If the part still begins where it did, it goes on into what follows, so the edit after it is the
+    cause. Otherwise it became a part of the text before it.
+    """
+    edits = sorted(edits, key=lambda edit: (edit.first, edit.after))
+    before = [edit for edit in edits if edit.after <= part]
+    after = [edit for edit in edits if edit.first > part]
+    return after[0] if after and (goes_on or not before) else before[-1]
 
 
 def merge(base: str, current: str, proposed: str) -> Merge:
