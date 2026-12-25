@@ -459,17 +459,23 @@ test('UC-4 a comment that could not be sent is not lost', async ({ page }) => {
   await expect(field).toHaveValue('');
 });
 
+/** Requests to this address are answered only after the returned function was called. */
+async function hold(page: Page, address: string, method: string): Promise<() => void> {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(address, async (route) => {
+    if (route.request().method() === method) await held;
+    await route.continue();
+  });
+  return answer;
+}
+
 test('UC-4 what is typed while a comment is being sent is not lost', async ({ page }) => {
   await open(page, TEXT);
   await number(page, 2).click();
   const field = page.getByPlaceholder('Write what to change');
   await field.fill('Shorter, please.');
-  let answer = () => {};
-  const isTyped = new Promise<void>((resolve) => (answer = resolve));
-  await page.route('**/comments', async (route) => {
-    if (route.request().method() === 'POST') await isTyped;
-    await route.continue();
-  });
+  const answer = await hold(page, '**/comments', 'POST');
   await page.getByRole('button', { name: 'Send to Tiro' }).click();
   await field.press('End');
   await field.pressSequentially(' And one more thought.');
@@ -511,6 +517,41 @@ test('UC-3 the user goes on typing while several blocks change on another device
   await page.keyboard.type(' too');
   await expect(status(page)).toHaveText('Saved');
   expect((await read(page, id)).text).toBe(other.replace('else. Mine', 'else. Mine too'));
+});
+
+test('UC-4 the user goes on typing in the text while a comment is being sent', async ({ page }) => {
+  const id = await open(page, TEXT);
+  const answer = await hold(page, '**/comments', 'POST');
+  await number(page, 2).click();
+  await page.locator('#new-comment').fill('Shorter, please.');
+  await page.getByRole('button', { name: 'Send to Tiro' }).click();
+  await type(page, 'The end.', ' Typed');
+  answer();
+  await expect(card(page, 2)).toContainText('Shorter, please.');
+  await expect(page.locator('#new-comment')).toBeHidden();
+  await page.keyboard.type(' meanwhile.');
+  await expect
+    .poll(async () => (await read(page, id)).text)
+    .toBe(TEXT.replace('The end.', 'The end. Typed meanwhile.'));
+});
+
+test('UC-4 another block is chosen while a comment is being sent', async ({ page }) => {
+  const id = await open(page, TEXT);
+  const answer = await hold(page, '**/draft', 'PUT');
+  await type(page, 'The end.', ' Mine');
+  await number(page, 2).click();
+  const field = page.locator('#new-comment');
+  await field.fill('For block 2.');
+  await page.getByRole('button', { name: 'Send to Tiro' }).click();
+  await number(page, 4).click();
+  answer();
+  await expect(page.getByText('Comment on block 4', { exact: true })).toBeVisible();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('');
+  const { comments } = await ask<CommentList>(page, 'GET', `/api/documents/${id}/comments`);
+  expect(comments.map(({ text, block_index }) => [text, block_index])).toEqual([
+    ['For block 2.', 2],
+  ]);
 });
 
 test('UC-4 a comment goes to the block that was chosen, whatever changes meanwhile', async ({

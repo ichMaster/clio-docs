@@ -57,6 +57,7 @@ export class Comments {
   private readonly cards = h('div', { class: 'cards', role: 'region', 'aria-label': 'Comments' });
   private readonly label = h('label', { for: 'new-comment' });
   private readonly problem = h('p', { role: 'status' });
+  private readonly button = h('button', { type: 'submit', class: 'primary' }, 'Send to Tiro');
   private readonly field: TextField;
   private readonly observer = new ResizeObserver(() => this.layOut());
   private readonly known = new Map<string, Card>();
@@ -75,6 +76,8 @@ export class Comments {
   private reviewed: Reviewed | undefined;
   /** The closed comment that the user is choosing a block for. */
   private reopened: Comment | undefined;
+  /** What is on its way for the chosen block, and later whether it has worked. */
+  private sending: Promise<boolean> | undefined;
   private frame = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   isClosedShown = false;
@@ -88,11 +91,10 @@ export class Comments {
     /** Show the text of an accepted proposal. */
     private readonly take: (document: DocumentText) => void,
   ) {
-    const send = h('button', { type: 'submit', class: 'primary' }, 'Send to Tiro');
     this.field = new TextField(
       `document ${id}`,
       { id: 'new-comment', placeholder: 'Write what to change' },
-      () => this.form.requestSubmit(send),
+      () => this.form.requestSubmit(this.button),
     );
     const cancel = h('button', { type: 'button', onclick: () => this.cancel() }, 'Cancel');
     this.form = h(
@@ -102,9 +104,7 @@ export class Comments {
         hidden: true,
         onsubmit: (event) => {
           event.preventDefault();
-          if (send.disabled) return;
-          send.disabled = true;
-          void this.send().finally(() => (send.disabled = false));
+          void this.once(() => this.send());
         },
         onkeydown: (event) => {
           if ((event as KeyboardEvent).key === 'Escape') this.cancel();
@@ -112,7 +112,7 @@ export class Comments {
       },
       this.label,
       this.field.element,
-      h('div', { class: 'buttons' }, cancel, send),
+      h('div', { class: 'buttons' }, cancel, this.button),
       this.problem,
     );
     this.numbers.addEventListener('keydown', (event) => this.moveAlong(event));
@@ -393,10 +393,24 @@ export class Comments {
     return this.reopened ? `Reopen the comment on block ${number}` : `Comment on block ${number}`;
   }
 
+  /** Send something for the chosen block. Until the answer comes, nothing else is sent. */
+  private async once(send: () => Promise<boolean>): Promise<void> {
+    if (this.sending) return;
+    this.button.disabled = true;
+    this.sending = send();
+    try {
+      await this.sending;
+    } finally {
+      this.sending = undefined;
+      this.button.disabled = false;
+    }
+  }
+
   private async choose(number: number): Promise<void> {
-    const { editor } = this;
+    const { editor, reopened, sending } = this;
     if (!editor) return;
-    if (this.reopened) return this.reopenAt(this.reopened, number);
+    if (sending) return this.chooseAfter(sending, editor, number);
+    if (reopened) return this.once(() => this.reopenAt(reopened, number));
     editor.setAnchors(new Map([...editor.anchors(), [NEW, number]]));
     editor.choose(number);
     this.label.textContent = this.question(number);
@@ -408,7 +422,25 @@ export class Comments {
     editor.blocks()[number - 1]?.scrollIntoView({ block: 'nearest' });
   }
 
+  /** The block chosen before belongs to what is on its way, so this one has to wait. */
+  private async chooseAfter(
+    sending: Promise<boolean>,
+    editor: OpenEditor,
+    number: number,
+  ): Promise<void> {
+    const block = editor.blocks()[number - 1];
+    const button = this.numbers.children[number - 1] as HTMLElement | undefined;
+    button?.focus();
+    if (this.reopened || !(await sending) || !block) return;
+    // The user can have gone on to something else.
+    if (this.editor !== editor || document.activeElement !== button) return;
+    const place = editor.blocks().indexOf(block) + 1;
+    if (place > 0) await this.choose(place);
+  }
+
   private cancel(): void {
+    const { activeElement } = document;
+    const isHere = activeElement === document.body || this.form.contains(activeElement);
     this.reopened = undefined;
     this.form.hidden = true;
     this.form.classList.remove('choosing');
@@ -420,7 +452,8 @@ export class Comments {
     editor.setAnchors(chosen);
     editor.choose(undefined);
     this.layOut();
-    if (number) (this.numbers.children[number - 1] as HTMLElement | undefined)?.focus();
+    // The answer to a comment can come when the user is typing in the text again.
+    if (number && isHere) (this.numbers.children[number - 1] as HTMLElement | undefined)?.focus();
   }
 
   /** The place of a block in the text that the server has. */
@@ -432,16 +465,16 @@ export class Comments {
     return { draft_revision: this.saver.revision, block_index: number, block_text: text };
   }
 
-  private async send(): Promise<void> {
+  private async send(): Promise<boolean> {
     const { text } = this.field;
-    if (text === '') return this.field.element.focus();
-    if (!this.editor?.anchors().has(NEW)) return;
+    if (text === '') this.field.element.focus();
+    if (text === '' || !this.editor?.anchors().has(NEW)) return false;
     this.problem.textContent = '';
     try {
       const place = await this.placeOf(NEW);
       if (!place) {
         this.problem.textContent = 'Not sent, because the text of the document is not saved yet.';
-        return;
+        return false;
       }
       await api.createComment(this.id, place, text);
     } catch (failure) {
@@ -449,11 +482,12 @@ export class Comments {
       const { code } = failure as ApiFailure;
       this.problem.textContent = `Not sent. ${errorText(code)}`;
       if (code === 'document_changed') await this.check();
-      return;
+      return false;
     }
     this.field.sent(text);
     if (this.field.text === '') this.cancel();
-    await this.load();
+    void this.load();
+    return true;
   }
 
   private readonly actions: CardActions = {
@@ -512,14 +546,14 @@ export class Comments {
     (this.numbers.firstElementChild as HTMLElement | null)?.focus();
   }
 
-  private async reopenAt(comment: Comment, number: number): Promise<void> {
+  private async reopenAt(comment: Comment, number: number): Promise<boolean> {
     const { editor } = this;
     editor?.setAnchors(new Map([...editor.anchors(), [NEW, number]]));
     try {
       const place = await this.placeOf(NEW);
       if (!place) {
         this.problem.textContent = 'Not reopened, because the text is not saved yet.';
-        return;
+        return false;
       }
       await api.reopenComment(comment.id, place);
     } catch (failure) {
@@ -527,11 +561,12 @@ export class Comments {
       const { code } = failure as ApiFailure;
       this.problem.textContent = errorText(code);
       if (code === 'document_changed') await this.check();
-      return;
+      return false;
     }
     this.closedHere.delete(comment.id);
     this.cancel();
-    await this.load();
+    void this.load();
+    return true;
   }
 
   /** Mark in the text what the proposal changes. */
