@@ -15,6 +15,7 @@ COMMANDS = {
     "docker": """echo "${CLIO_IMAGE_TAG:-$(sed -n 's/^CLIO_IMAGE_TAG=//p' .env)} $*" >> "$LOG"
 case "$*" in
   *pull\\ --quiet) exit "${PULL_FAILS:-0}" ;;
+  compose\\ up*) exit "${UP_FAILS:-0}" ;;
   images*) printf '%s\\n' ${IMAGES:-v0.1.0 sha-1111111 sha-2222222} '<none>' ;;
 esac""",
     "curl": """[ -n "${SICK:-}" ] || printf '{"status":"ok"}'""",
@@ -129,6 +130,16 @@ def test_a_service_that_does_not_answer_is_a_failure(server: Server) -> None:
     assert "/health does not answer" in result.stderr
     assert "to go back: deploy/deploy.sh sha-1111111" in result.stderr
     assert "logs" in server.log.read_text()
+    assert "rmi" not in server.log.read_text()
+
+
+def test_a_container_that_does_not_start_is_a_failure(server: Server) -> None:
+    server.prepare()
+    result = server.deploy("v0.1.0", UP_FAILS="1")
+    assert result.returncode == 1
+    assert "FAILED: the container does not start" in result.stderr
+    assert "to go back: deploy/deploy.sh sha-1111111" in result.stderr
+    assert (server.folder / "working-tags").read_text() == "sha-1111111\n"
     assert "rmi" not in server.log.read_text()
 
 

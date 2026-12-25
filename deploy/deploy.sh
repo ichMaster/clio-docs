@@ -63,12 +63,19 @@ if [ "$dry_run" = yes ]; then
   exit 0
 fi
 
+failed() {
+  docker compose logs --tail 30 >&2 || true
+  echo "deploy: FAILED: $1" >&2
+  [ -z "$previous" ] || echo "deploy: to go back: deploy/deploy.sh $previous" >&2
+  exit 1
+}
+
 # Until the image is here, the running service is not touched.
 CLIO_IMAGE_TAG="$tag" docker compose -f compose.yaml.new pull --quiet
 chmod 600 clio.env
 mv compose.yaml.new compose.yaml
 echo "CLIO_IMAGE_TAG=$tag" > .env
-docker compose up --detach --quiet-pull
+docker compose up --detach --quiet-pull || failed "the container does not start"
 
 healthy=no
 for _ in $(seq 1 60); do
@@ -78,12 +85,7 @@ for _ in $(seq 1 60); do
   fi
   sleep 1
 done
-if [ "$healthy" = no ]; then
-  docker compose logs --tail 30 >&2
-  echo "deploy: FAILED: /health does not answer" >&2
-  [ -z "$previous" ] || echo "deploy: to go back: deploy/deploy.sh $previous" >&2
-  exit 1
-fi
+[ "$healthy" = yes ] || failed "/health does not answer"
 
 printf '%s\n' "$tag" $previous > working-tags
 

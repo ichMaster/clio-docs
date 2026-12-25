@@ -67,7 +67,7 @@ You need Docker with the compose plugin and Tailscale on the server, and an SSH 
 
 With this address, a computer at home opens Clio Docs without Tailscale. The connection is not encrypted, so another device in the home network could read the password and the documents on their way. Do not use it in a network that you share with people you do not trust, and do not forward the port on the router.
 
-1. The server needs a fixed IP address in the home network, usually a DHCP reservation on the router.
+1. The server needs a fixed IP address in the home network, usually a DHCP reservation on the router. If the address changes, the container cannot start until you correct the file from step 2.
 
 2. On the server, write `~/clio-docs/compose.override.yaml` with that address in both lines:
 
@@ -113,8 +113,9 @@ Devices that are signed in stay signed in. To sign them out, use "Sign out on al
 | What you see | What to do |
 | --- | --- |
 | The browser does not find the address | Check that Tailscale is connected on this device, and that `tailscale serve status` on the server lists port 8220 |
-| `502` from the address | The container does not run. On the server: `cd ~/clio-docs && docker compose ps && docker compose logs --tail 50` |
-| The address in the home network does not answer, the other one does | Compare the address in `compose.override.yaml` with the server's current one (`hostname -I`), and check that the lines name port 8221 as above |
+| `502` from the address in Tailscale | The container does not run. On the server, `cd ~/clio-docs && docker compose up --detach` starts it or says why it cannot; `docker compose logs --tail 50` says why it stopped |
+| `cannot assign requested address` when the container starts | The server does not have the IP address written in `compose.override.yaml`: it is mistyped, or the router gave the server another one (`hostname -I`). Docker then does not start the container at all, so the address in Tailscale is closed too. Correct the file or delete it, and run `docker compose up --detach` |
+| Only the address in the home network does not answer | Compare it with the server's current one (`hostname -I`), and check that `compose.override.yaml` names port 8221 as above |
 | "The request was refused. Open Clio Docs at its usual address and try again." | `CLIO_PUBLIC_URL` in `clio.env`, or `CLIO_HOME_URL` in `compose.override.yaml`, differs from the address in the browser. Correct it and run `docker compose up --detach` |
 | The log says `Configuration: …` | The named variable in `clio.env` or `compose.override.yaml` is missing or wrong |
 | The log says `unable to open database file` | `~/clio-docs/data` does not belong to the user with the id 1000 |
