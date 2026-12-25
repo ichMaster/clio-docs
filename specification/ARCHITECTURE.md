@@ -100,17 +100,19 @@ Milkdown parses Markdown into its own structure and writes the whole document ba
 | Table alignment off (`tablePipeAlign: false`) | 29, all of them table separator rows |
 | Unchanged blocks keep their source text | 0 |
 
-Without protection, one corrected word would fill the diff with formatting, and proposals for untouched tables would be reported as conflicts. The editor therefore does the following:
+Without protection, one corrected word would fill the diff with formatting, and proposals for untouched tables would be reported as conflicts. The editor therefore does the following (`web/src/editor/`):
 
-1. **Unchanged blocks keep their source text.** When a document opens, the editor remembers the source text of each block and what Milkdown writes for it. On saving, a block whose output has not changed is saved with its source text; only edited blocks use Milkdown's output. In the test, inserting one word changed exactly one line in each of the six files.
-2. **Table alignment is off,** so an edited table changes as little as possible.
+1. **Unchanged blocks keep their source text.** When a document opens, the editor remembers the source text of each block and what Milkdown writes for it. On saving, a block whose output has not changed is saved with its source text, together with the lines between the blocks.
+2. **An edited block changes as little as possible.** The text to save is a three-way merge of the source, what Milkdown wrote before the edit and what it writes now, first by lines and then by words. List marks, numbering, padding of tables and fences therefore stay as typed. The result is parsed again; if it does not give the same document, the whole block is taken from Milkdown.
 3. **`[[document]]` links stay as typed.** By default Milkdown writes `\[\[document]]`. Replacing the `text` handler in `remarkStringifyOptionsCtx` prevents this.
 4. **Front matter is kept.** Without the `frontmatter` plugin, a `---` block at the start of a file turns into a horizontal rule and a heading. With the plugin the test file was unchanged.
 5. **Opening a document never saves it.** A draft is sent only after the user changes something.
 
-Link definitions such as `[1]: https://example.com` need care: Milkdown turns `[site][1]` into an ordinary link and has no block for the definition. The editor must keep definitions as they are and leave them out of the block count.
+Milkdown 7.27 has an option that keeps source text, `preserveSourceCtx`. It was tried on the sample documents and not used: inside an edited block it renumbers lists and loses the padding of tables, and it removes link definitions when a paragraph with a reference is edited.
 
-The editor and the server must number blocks in the same way, because a comment refers to a block by number. `markdown-it-py` gave the same number of blocks as Milkdown for all six files. A shared set of sample documents tests this on both sides.
+Link definitions such as `[1]: https://example.com` need care: Milkdown turns `[site][1]` into an ordinary link and has no block for the definition. The editor keeps definitions as they are and leaves them out of the block count.
+
+The editor and the server must number blocks in the same way, because a comment refers to a block by number. A block is a run of whole lines; `server/services/blocks.py` and `web/src/editor/blocks.ts` find them, and `samples/blocks.json` holds the result for every sample document, tested on both sides. `markdown-it-py` needed its own rules for tables and front matter to agree with the parser of Milkdown. On 40,000 random texts of short Markdown lines on 2026-12-25 the two agreed on about 98%; the rest was unusual markup, such as an inline HTML tag directly after a list item.
 
 ## Comment anchors
 
@@ -315,7 +317,7 @@ Once a day the service removes expired items and writes a backup to `CLIO_BACKUP
 | Language | Python 3.11 or later | Required by the MCP SDK 2.x |
 | Server | FastAPI on uvicorn, one worker | The queue and the event stream keep state in the process, so a second worker would not see it |
 | Database | SQLite through SQLAlchemy, migrations with Alembic | WAL mode and foreign keys switched on |
-| Markdown on the server | `markdown-it-py` with the front matter plugin from `mdit-py-plugins` | Splits a text into the same blocks as the editor, see [Markdown in the editor](#markdown-in-the-editor) |
+| Markdown on the server | `markdown-it-py` with the footnotes of `mdit-py-plugins` | Splits a text into the same blocks as the editor, see [Markdown in the editor](#markdown-in-the-editor) |
 | MCP server | `mcp` 2.x | The server class is `MCPServer`; examples written for 1.x use a different API |
 | Tiro | `claude-agent-sdk` for Python | Includes the `claude` program it starts |
 | Editor | Milkdown 7 with its `frontmatter` plugin | Reads and writes Markdown |
