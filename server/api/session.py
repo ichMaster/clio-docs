@@ -1,6 +1,7 @@
 """REST addresses for signing in and for the signed-in devices (ACCESS.md §Session).
 
-`request.state.session_id` and `request.state.cookie` are set by server/api/guard.py.
+`request.state` is filled by server/api/guard.py: the session, and the origin and the cookie of the
+address in the browser.
 """
 
 from datetime import datetime
@@ -42,7 +43,8 @@ def session_router(sign_in: SignIn, sessions: Sessions) -> APIRouter:
             raise ApiError(429, "too_many_attempts", retry_after=error.retry_after) from None
         except WrongPassword:
             raise ApiError(401, "wrong_password") from None
-        token = sessions.create(device_name(request.headers.get("user-agent", "")))
+        name = device_name(request.headers.get("user-agent", ""))
+        token = sessions.create(name, request.state.origin)
         request.state.cookie.set(response, token)
 
     @router.post("/logout", status_code=204)

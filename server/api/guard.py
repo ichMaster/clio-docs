@@ -66,13 +66,16 @@ class Guard:
 
         if is_api:
             request = Request(scope)
+            request.state.origin = origin
             request.state.cookie = cookie
             if request.method not in READING_METHODS and request.headers.get("origin") != origin:
                 await error_response(403, "wrong_origin")(scope, receive, send_with_headers)
                 return
             if (request.method, scope["path"]) != WITHOUT_SESSION:
                 token = request.cookies.get(cookie.name)
-                session = await run_in_threadpool(self._sessions.find, token) if token else None
+                session = (
+                    await run_in_threadpool(self._sessions.find, token, origin) if token else None
+                )
                 if session is None:
                     await error_response(401, "not_signed_in")(scope, receive, send_with_headers)
                     return

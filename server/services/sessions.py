@@ -1,4 +1,8 @@
-"""Signed-in devices. The database stores only the hash of a session's token."""
+"""Signed-in devices. The database stores only a hash of a session's token.
+
+The hash includes the address of the service where the device signed in, so a token that was read
+from the unencrypted connection in the home network is worthless at the other address.
+"""
 
 import hashlib
 import secrets
@@ -30,8 +34,8 @@ class Device:
     last_used_at: datetime
 
 
-def _hash(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
+def _hash(token: str, address: str) -> str:
+    return hashlib.sha256(f"{address} {token}".encode()).hexdigest()
 
 
 class Sessions:
@@ -39,7 +43,7 @@ class Sessions:
         self._database = database
         self._clock = clock
 
-    def create(self, device_name: str) -> str:
+    def create(self, device_name: str, address: str) -> str:
         """Start a session and return its token, which is not stored anywhere."""
         token = secrets.token_urlsafe(32)
         now = self._clock()
@@ -47,7 +51,7 @@ class Sessions:
             db.execute(delete(UserSession).where(UserSession.last_used_at <= now - EXPIRES_AFTER))
             db.add(
                 UserSession(
-                    token_hash=_hash(token),
+                    token_hash=_hash(token, address),
                     device_name=device_name,
                     created_at=now,
                     last_used_at=now,
@@ -55,11 +59,12 @@ class Sessions:
             )
         return token
 
-    def find(self, token: str) -> CurrentSession | None:
-        """The valid session with this token. Finding it counts as a use of the device."""
+    def find(self, token: str, address: str) -> CurrentSession | None:
+        """The valid session with this token at this address. Finding it is a use of the device."""
         now = self._clock()
         with self._database.read() as db:
-            row = db.scalar(select(UserSession).where(UserSession.token_hash == _hash(token)))
+            token_hash = _hash(token, address)
+            row = db.scalar(select(UserSession).where(UserSession.token_hash == token_hash))
             if row is None or now - row.last_used_at >= EXPIRES_AFTER:
                 return None
             session_id, unused_for = row.id, now - row.last_used_at

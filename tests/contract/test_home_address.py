@@ -57,8 +57,11 @@ def test_d0_1_10_a_cookie_of_one_address_is_not_accepted_at_the_other(app: FastA
     home, public = open_browser(app, HOME_URL), open_browser(app, PUBLIC_URL)
     for browser, other in ((home, public), (public, home)):
         browser.post("/api/login", json={"password": PASSWORD})
-        header = "; ".join(f"{name}={value}" for name, value in browser.cookies.items())
+        value = next(iter(browser.cookies.values()))
+        # Under both names, because someone who read the value can choose the name.
+        header = f"clio_session={value}; __Host-clio_session={value}"
         other.cookies.clear()
+        assert browser.get("/api/session").status_code == 200
         assert other.get("/api/session", headers={"Cookie": header}).status_code == 401
 
 
