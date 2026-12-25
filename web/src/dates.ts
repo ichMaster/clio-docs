@@ -34,3 +34,9 @@ function previousDay(now: number, timeZone?: string): string {
     .map(Number);
   return formatDay(Date.UTC(year ?? 0, (month ?? 1) - 1, (day ?? 1) - 1, 12), 'UTC');
 }
+
+/** When an item leaves the trash, for example "in 29 days". */
+export function removalText(time: string, now: number): string {
+  const days = Math.ceil((Date.parse(time) - now) / 86_400_000);
+  return days <= 1 ? 'within a day' : `in ${days} days`;
+}

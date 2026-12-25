@@ -1,24 +1,83 @@
+import type { Tree } from './api';
+import type { App } from './app';
+import { type Address, pathOf } from './address';
 import { h } from './dom';
+import { move, newDocument } from './library/actions';
+import { draggable, dropTarget } from './library/drag';
+import { contents } from './library/tree';
 
-export const PAGES = [
-  { path: '/', name: 'Library' },
-  { path: '/settings', name: 'Settings' },
-] as const;
+/** The folder that new documents go to: the open one, or the one of the open document. */
+export function currentFolder(tree: Tree, address: Address): number | null {
+  if (address.page === 'library') return address.folder;
+  if (!('document' in address)) return null;
+  return tree.documents.find(({ id }) => id === address.document)?.folder_id ?? null;
+}
 
-/** The navigation around a page: a sidebar on a computer, a bar at the bottom on a phone. */
-export function shell(path: string, page: HTMLElement): HTMLElement {
-  const links = PAGES.map(({ path: address, name }) =>
-    h('a', { href: address, ...(address === path ? { 'aria-current': 'page' } : {}) }, name),
-  );
-  return h(
-    'div',
-    { class: 'shell' },
-    h(
-      'nav',
-      { 'aria-label': 'Main navigation' },
+/**
+ * The navigation: the library on the left on a computer, a bar at the bottom on a phone. It stays
+ * while the pages change, so its place does not jump.
+ */
+export class Shell {
+  readonly element: HTMLElement;
+  private readonly navigation = h('nav', { 'aria-label': 'Main navigation' });
+  private readonly notice = h('p', { role: 'alert', class: 'notice' });
+  private readonly main = h('main');
+
+  constructor(private readonly app: App) {
+    this.element = h('div', { class: 'shell' }, this.navigation, this.main);
+  }
+
+  show(address: Address, path: string, page: HTMLElement): void {
+    this.notify('');
+    this.showNavigation(address, path);
+    this.main.replaceChildren(this.notice, page);
+  }
+
+  notify(text: string): void {
+    this.notice.textContent = text;
+  }
+
+  private showNavigation(address: Address, path: string): void {
+    const { app } = this;
+    const folder = currentFolder(app.tree, address);
+    const link = (href: string, name: string, attributes: Record<string, string> = {}) =>
+      h('a', { href, ...attributes, ...(href === path ? { 'aria-current': 'page' } : {}) }, name);
+
+    const level = (parent: number | null): HTMLElement => {
+      const { folders, documents } = contents(app.tree, parent);
+      const list = h('ul');
+      for (const { id, name } of folders) {
+        const item = link(pathOf.folder(id), name, { class: 'folder' });
+        draggable(item, { kind: 'folder', id });
+        dropTarget(item, (dragged) => void move(app, dragged.kind, dragged.id, id));
+        list.append(h('li', {}, item, level(id)));
+      }
+      for (const { id, name } of documents) {
+        const item = link(pathOf.document(id), name);
+        if (path === pathOf.history(id)) item.setAttribute('aria-current', 'true');
+        draggable(item, { kind: 'document', id });
+        list.append(h('li', {}, item));
+      }
+      return list;
+    };
+
+    const library = link('/', 'Library');
+    dropTarget(library, (dragged) => void move(app, dragged.kind, dragged.id, null));
+    this.navigation.replaceChildren(
       h('span', { class: 'product' }, 'Clio Docs'),
-      ...links,
-    ),
-    h('main', {}, page),
-  );
+      h(
+        'div',
+        { class: 'new' },
+        h(
+          'button',
+          { type: 'button', class: 'primary', onclick: () => void newDocument(app, folder) },
+          'New',
+        ),
+        h('a', { href: `${pathOf.folder(folder)}#import`, class: 'button' }, 'Import'),
+      ),
+      library,
+      h('div', { class: 'tree' }, level(null)),
+      h('div', { class: 'bottom' }, link('/trash', 'Trash'), link('/settings', 'Settings')),
+    );
+  }
 }

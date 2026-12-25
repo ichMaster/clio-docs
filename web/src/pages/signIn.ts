@@ -30,11 +30,14 @@ export function signInPage(onSignedIn: () => void): HTMLElement {
       await api.signIn(password.value);
       onSignedIn();
     } catch (failure) {
-      const { code, retryAfter } = failure as ApiFailure;
+      const { code, fields } = failure as ApiFailure;
+      const retryAfter = fields.retry_after;
       // After a lost connection the user can send the same password again.
       if (code !== 'no_answer') password.value = '';
       showError(
-        retryAfter === undefined ? errorText(code) : tooManyAttemptsText(retryAfter, Date.now()),
+        typeof retryAfter === 'number'
+          ? tooManyAttemptsText(retryAfter, Date.now())
+          : errorText(code),
       );
     } finally {
       button.disabled = false;

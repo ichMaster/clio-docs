@@ -1,9 +1,10 @@
-import { api, ApiFailure, type Device } from '../api';
+import { api, ApiFailure, type Device, exportAddress } from '../api';
+import type { App, Page } from '../app';
 import { formatDateTime } from '../dates';
 import { h } from '../dom';
 import { errorText } from '../texts';
 
-export function settingsPage(onSignedOut: () => void): HTMLElement {
+export function settingsPage(app: App): Page {
   const devices = h('tbody');
   const table = h(
     'table',
@@ -32,7 +33,7 @@ export function settingsPage(onSignedOut: () => void): HTMLElement {
       await action();
     } catch (failure) {
       const { code } = failure as ApiFailure;
-      if (code === 'not_signed_in') onSignedOut();
+      if (code === 'not_signed_in') app.signedOut();
       else error.textContent = errorText(code);
     }
   }
@@ -54,7 +55,7 @@ export function settingsPage(onSignedOut: () => void): HTMLElement {
       button.disabled = false;
     }
     if (device.current) {
-      onSignedOut();
+      app.signedOut();
       return;
     }
     // The row stays in its place. If the list moved up, the second click of a double click would
@@ -65,7 +66,7 @@ export function settingsPage(onSignedOut: () => void): HTMLElement {
 
   async function signOutEverywhere(): Promise<void> {
     await api.signOutEverywhere();
-    onSignedOut();
+    app.signedOut();
   }
 
   function row(device: Device, now: number): HTMLElement {
@@ -86,7 +87,7 @@ export function settingsPage(onSignedOut: () => void): HTMLElement {
   }
 
   void attempt(load);
-  return h(
+  const element = h(
     'div',
     { class: 'page' },
     h('h1', { tabindex: '-1' }, 'Settings'),
@@ -116,5 +117,29 @@ export function settingsPage(onSignedOut: () => void): HTMLElement {
         ),
       ),
     ),
+    h(
+      'section',
+      { class: 'setting' },
+      h(
+        'div',
+        { class: 'setting-title' },
+        h('h2', {}, 'Export'),
+        h(
+          'p',
+          { class: 'secondary' },
+          'The whole library in one ZIP archive: .md files in the same folders.',
+        ),
+      ),
+      h(
+        'div',
+        { class: 'setting-body' },
+        h(
+          'a',
+          { href: exportAddress.library, download: true, class: 'button' },
+          'Download the library',
+        ),
+      ),
+    ),
   );
+  return { title: 'Settings', element };
 }

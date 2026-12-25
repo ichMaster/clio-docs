@@ -96,8 +96,7 @@ def expect(what: str, actual: object, expected: object) -> None:
 
 def main(image: str) -> None:
     subprocess.run(["docker", "tag", image, f"{IMAGE}:{TAG}"], check=True)
-    # The container writes its files as another user, who may be the only one able to delete them.
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as name:
+    with tempfile.TemporaryDirectory() as name:
         folder = Path(name)
         shutil.copy(ROOT / "deploy" / "compose.yaml", folder)
         (folder / "compose.override.yaml").write_text(OVERRIDE)
@@ -143,7 +142,7 @@ def main(image: str) -> None:
             )
         finally:
             # The container's user owns the files, so the container removes them.
-            container.compose("exec", "clio", "sh", "-c", "rm -f /data/clio.db*")
+            container.compose("exec", "clio", "sh", "-c", "rm -rf /data/*")
             container.compose("down", "--volumes", "--timeout", "5")
 
 

@@ -10,6 +10,7 @@
   --delete: #97400a;
   --chosen: #d3dce6;
   --table-head: #f4f6f8;
+  --notice: #e2ecfa;
 
   font-family: 'Golos Text Variable', 'Segoe UI', system-ui, sans-serif;
   color: var(--text);
@@ -44,18 +45,31 @@ h1:focus {
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
 
-button {
+button,
+.button {
   height: 36px;
   padding: 0 14px;
   border: 1px solid var(--button-line);
   border-radius: 5px;
   background: var(--panel);
   cursor: pointer;
+}
+
+.button {
+  display: inline-grid;
+  place-items: center;
+  text-decoration: none;
+}
+
+a {
+  color: var(--insert);
 }
 
 button:disabled {
@@ -193,7 +207,11 @@ del {
 }
 
 nav {
+  position: sticky;
+  top: 0;
   flex: 0 0 224px;
+  height: 100dvh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -208,21 +226,73 @@ nav .product {
   line-height: 24px;
 }
 
-nav a {
+nav a:not(.button) {
+  display: block;
   padding: 6px 8px;
   border-radius: 5px;
   color: inherit;
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 nav a[aria-current] {
   background: var(--chosen);
 }
 
+nav a.drop {
+  outline: 2px solid var(--insert);
+}
+
+nav .new {
+  display: flex;
+  gap: 6px;
+  padding-bottom: 14px;
+}
+
+nav .new > * {
+  flex: 1;
+  height: 32px;
+  padding: 0 10px;
+  font-weight: 500;
+}
+
+nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+nav ul ul {
+  padding-left: 14px;
+}
+
+nav .folder {
+  font-weight: 600;
+}
+
+nav .bottom {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
 .shell main {
   flex: 1;
   min-width: 0;
   background: var(--panel);
+}
+
+.notice {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 11px 32px;
+  background: var(--notice);
+  overflow-wrap: anywhere;
+}
+
+.notice:empty {
+  display: none;
 }
 
 .page {
@@ -242,6 +312,211 @@ nav a[aria-current] {
   font-size: 16px;
   line-height: 24px;
   font-weight: 600;
+}
+
+.page-header {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 8px;
+}
+
+.page-header h1 {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+
+.breadcrumbs {
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.breadcrumbs a {
+  color: inherit;
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.note {
+  display: block;
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 19px;
+}
+
+tbody th a {
+  color: inherit;
+  text-decoration: none;
+}
+
+tbody th a:hover {
+  text-decoration: underline;
+}
+
+tbody th a.folder {
+  font-weight: 600;
+}
+
+.phone-only {
+  display: none;
+}
+
+input.rename {
+  min-width: 0;
+  width: 100%;
+  max-width: 420px;
+  padding: 2px 8px;
+  border: 1px solid var(--field-line);
+  border-radius: 5px;
+  font-weight: inherit;
+}
+
+.page-header input.rename {
+  margin-right: auto;
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 700;
+}
+
+.menu {
+  position: relative;
+  width: max-content;
+}
+
+.menu summary {
+  list-style: none;
+}
+
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+
+td .menu summary {
+  height: 30px;
+  padding: 0 10px;
+}
+
+.menu-items {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 1;
+  min-width: 170px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--button-line);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 6px 20px rgb(23 32 42 / 14%);
+}
+
+.menu-items > * {
+  height: auto;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  font-weight: 400;
+  text-align: left;
+  text-decoration: none;
+}
+
+.menu-items > .danger {
+  color: var(--delete);
+}
+
+.menu-items > :hover {
+  background: var(--ground);
+}
+
+.import {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 14px 28px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--table-head);
+}
+
+.import > div:not(.buttons) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.import label {
+  font-weight: 600;
+}
+
+.import input {
+  max-width: 100%;
+}
+
+.import ::file-selector-button {
+  height: 32px;
+  margin-right: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--field-line);
+  border-radius: 5px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+}
+
+.import .buttons {
+  grid-column: 1 / -1;
+}
+
+textarea,
+select {
+  width: 100%;
+  padding: 8px 11px;
+  border: 1px solid var(--field-line);
+  border-radius: 5px;
+  background: var(--panel);
+  resize: vertical;
+}
+
+dialog {
+  width: min(440px, calc(100vw - 32px));
+  padding: 20px 22px;
+  border: 1px solid var(--button-line);
+  border-radius: 8px;
+  color: inherit;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+dialog::backdrop {
+  background: rgb(23 32 42 / 35%);
+}
+
+dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+dialog h2 {
+  font-size: 18px;
+  line-height: 26px;
+  overflow-wrap: anywhere;
+}
+
+dialog .field input {
+  height: 40px;
 }
 
 .setting {
@@ -288,7 +563,6 @@ td {
 }
 
 thead th {
-  width: 30%;
   padding: 8px 13px;
   background: var(--table-head);
   font-size: 13px;
@@ -296,7 +570,7 @@ thead th {
 }
 
 thead th:first-child {
-  width: 40%;
+  width: 45%;
   border-top-left-radius: 6px;
 }
 
@@ -312,8 +586,16 @@ tbody :is(th, td) {
   border-top: 1px solid var(--line);
 }
 
-td:has(button) {
+td:has(button, summary) {
   padding-block: 6px;
+}
+
+td.buttons {
+  display: table-cell;
+}
+
+td.buttons button + button {
+  margin-left: 6px;
 }
 
 td button {
@@ -380,8 +662,11 @@ td button {
 
   nav {
     position: sticky;
+    top: auto;
     bottom: 0;
+    z-index: 3;
     flex: none;
+    height: auto;
     flex-direction: row;
     gap: 0;
     padding: 0 0 env(safe-area-inset-bottom);
@@ -389,16 +674,25 @@ td button {
     background: var(--ground);
   }
 
-  nav .product {
-    display: none;
+  nav .bottom {
+    flex: 1;
+    display: flex;
+    margin: 0;
+    padding: 0;
+    border: 0;
   }
 
-  nav a {
+  nav a:not(.button) {
     flex: 1;
     min-height: 56px;
     display: grid;
     place-items: center;
     border-radius: 0;
+  }
+
+  /* The library page shows the same folders, and the trash has a link there. */
+  nav :is(.product, .new, .tree, a[href='/trash']) {
+    display: none;
   }
 
   nav a[aria-current] {
@@ -408,12 +702,63 @@ td button {
   }
 
   .page {
+    flex: 1;
     padding: 20px 16px 24px;
   }
 
-  .page button {
+  .notice {
+    padding: 11px 16px;
+  }
+
+  .page :is(button, .button),
+  dialog button {
     height: 44px;
     border-radius: 7px;
+  }
+
+  .page-header h1 {
+    flex-basis: 100%;
+  }
+
+  .page-header > button {
+    flex: 1 1 auto;
+    padding: 0 10px;
+  }
+
+  .phone-only {
+    width: 100%;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    border-top: 1px solid var(--line);
+  }
+
+  tbody th a {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  .breadcrumbs a {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .menu-items > * {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  .import {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(input, select, textarea) {
+    min-height: 44px;
+    font-size: 16px;
   }
 
   .setting-title,
@@ -457,5 +802,30 @@ td button {
   tbody td:last-child {
     grid-column: 2;
     grid-row: 1 / 3;
+  }
+
+  .trash tbody td:nth-child(2) {
+    grid-row: 2;
+  }
+
+  .trash tbody td:nth-child(2)::before {
+    content: 'Was in: ';
+  }
+
+  .trash tbody td:nth-child(3) {
+    grid-row: 3;
+    color: var(--secondary);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .trash tbody td:nth-child(3)::before {
+    content: 'Removed ';
+  }
+
+  .trash tbody td:last-child {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    margin-top: 8px;
   }
 }

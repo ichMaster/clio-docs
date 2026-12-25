@@ -99,7 +99,7 @@ test('a failed request says so, and the list stays', async ({ page, service }) =
   await page.getByRole('button', { name: 'Sign out on all devices' }).click();
   await expect(page.getByRole('alert')).toContainText('does not answer');
   await expect(page.getByRole('row', { name: 'This device' })).toBeVisible();
-  await page.getByRole('link', { name: 'Library' }).click();
+  await page.getByRole('link', { name: 'Library', exact: true }).click();
   await service.run();
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
@@ -116,7 +116,7 @@ test('nothing is wider than the screen, and controls on a phone are large enough
     );
     expect(overflow).toBe(0);
     if (!isMobile) return;
-    for (const control of await page.locator('button, input, a').all()) {
+    for (const control of await page.locator(':is(button, input, a, summary):visible').all()) {
       const box = await control.boundingBox();
       expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
     }
@@ -124,6 +124,17 @@ test('nothing is wider than the screen, and controls on a phone are large enough
   await expect(page.getByLabel('Password')).toBeVisible();
   await checkSizes();
   await signIn(page);
+  for (const name of ['Outer', 'A long name of a folder that needs more than one line']) {
+    await page.getByRole('button', { name: 'New folder' }).click();
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await checkSizes();
+    await page.keyboard.press('Enter');
+    await page.getByLabel(`Actions: ${name}`).click();
+    await checkSizes();
+    await page.getByRole('main').getByRole('link', { name }).click();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+    await checkSizes();
+  }
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('row', { name: 'This device' })).toBeVisible();
   await checkSizes();
