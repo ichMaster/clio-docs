@@ -571,8 +571,15 @@ test('UC-2 a change from elsewhere does not disturb the user in the library', as
   await rows.filter({ hasText: 'Concept' }).locator('summary').click();
   await page.getByRole('button', { name: 'Rename' }).click();
   await page.keyboard.type('New na');
-  await ask<DocumentText>(page, 'POST', '/api/documents', { name: 'Another', folder_id: null });
-  await page.waitForTimeout(500);
+  for (const name of ['Another', 'A third', 'A fourth', 'A fifth', 'A sixth']) {
+    await ask<DocumentText>(page, 'POST', '/api/documents', { name, folder_id: null });
+    await page.waitForTimeout(100);
+  }
+  // While it waits it asks once a second, however many changes there were.
+  let requests = 0;
+  page.on('request', (request) => (requests += request.url().endsWith('/api/tree') ? 1 : 0));
+  await page.waitForTimeout(2_500);
+  expect(requests).toBeLessThanOrEqual(3);
   await page.keyboard.type('me');
   await page.keyboard.press('Enter');
   await expect(rows.filter({ hasText: 'New name' })).toBeVisible();

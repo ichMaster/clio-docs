@@ -155,6 +155,8 @@ function changed(change: Change): void {
   if (change.name !== 'document.changed' || isShown) void follow();
 }
 
+let later: ReturnType<typeof setTimeout> | undefined;
+
 /** Show the library as it is now, without disturbing what the user is doing. */
 const follow = oneAtATime(async () => {
   const mine = turn;
@@ -169,7 +171,8 @@ const follow = oneAtATime(async () => {
   const address = readAddress(location.pathname);
   const isLibrary = address.page === 'library';
   if (isDragging() || (isLibrary && isBusy())) {
-    setTimeout(() => void follow(), 1_000);
+    clearTimeout(later);
+    later = setTimeout(() => void follow(), 1_000);
     return;
   }
   tree = answer;
