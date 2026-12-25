@@ -19,7 +19,7 @@ The order gets the main cycle of comment, proposal, acceptance and version worki
 | Specifications | ✅ Closed | 2026-12-24 18:13 | 2026-12-25 00:22 | 47 min | — |
 | [v0.1 — Service](#v01--service) | ✅ Closed | 2026-12-25 00:59 | 2026-12-25 03:44 | 78 min | `0.1.0` |
 | [v0.2 — Library and editor](#v02--library-and-editor) | ✅ Closed | 2026-12-25 03:45 | 2026-12-25 06:26 | about 125 min | `0.2.0` |
-| [v0.3 — Comments and proposals](#v03--comments-and-proposals) | 🔲 Planned | — | — | — | — |
+| [v0.3 — Comments and proposals](#v03--comments-and-proposals) | 🟡 In progress | 2026-12-25 06:26 | — | — | — |
 | [v0.4 — Tiro answers comments](#v04--tiro-answers-comments) | 🔲 Planned | — | — | — | — |
 | [v0.5 — Chat](#v05--chat) | 🔲 Planned | — | — | — | — |
 | [v0.6 — Phone and Mac app](#v06--phone-and-mac-app) | 🔲 Planned | — | — | — | — |
@@ -42,7 +42,7 @@ Working time runs from the owner's message to Claude's last action in reply. The
 
 ## v0 — The prototype
 
-**Status:** 🟡 In progress — v0.3 is next.
+**Status:** 🟡 In progress — v0.3 is being built.
 
 The complete cycle for one user: write a document, comment on a paragraph, get a proposed edit from Tiro or an external agent, accept it as a new version. It works in the browser, on the phone and in a Mac app, and ends with a trial that decides whether the idea works. What the prototype has to prove is in [MISSION.md](MISSION.md#what-the-prototype-has-to-prove).
 
@@ -136,7 +136,7 @@ The library with its trash, the Milkdown editor, autosave with drafts, versions,
 
 ### v0.3 — Comments and proposals
 
-**Status:** 🔲 Planned.
+**Status:** 🟡 In progress — [plan](roadmap/implementation/v0.3.md).
 
 **Goal:** the main cycle works with an external agent.
 
