@@ -49,8 +49,11 @@ set -euo pipefail
 tag="$1" dry_run="$2" image=ghcr.io/ichmaster/clio-docs
 
 cd ~/clio-docs 2>/dev/null || { echo "deploy: the first deployment: ~/clio-docs does not exist yet"; exit 0; }
-previous="$(sed -n 's/^CLIO_IMAGE_TAG=//p' .env 2>/dev/null || true)"
-echo "deploy: now running: ${previous:-nothing}"
+running="$(sed -n 's/^CLIO_IMAGE_TAG=//p' .env 2>/dev/null || true)"
+echo "deploy: now running: ${running:-nothing}"
+# The file working-tags has the last two tags whose /health answered, the newest first. A version
+# that failed is not in it, so it is never the one to go back to.
+previous="$({ grep -vxF -e "$tag" working-tags 2>/dev/null || true; } | sed -n 1p)"
 if [ ! -f clio.env ]; then
   echo "deploy: ~/clio-docs/clio.env is missing, see docs/DEPLOY.md" >&2
   exit 1
@@ -82,7 +85,9 @@ if [ "$healthy" = no ]; then
   exit 1
 fi
 
-# Keep this image and the previous one. Only images of Clio Docs are removed.
+printf '%s\n' "$tag" $previous > working-tags
+
+# Keep this image and the previous one that worked. Only images of Clio Docs are removed.
 docker images "$image" --format '{{.Tag}}' | { grep -vxF -e "$tag" -e "${previous:-$tag}" -e '<none>' || true; } |
   while read -r old; do docker rmi "$image:$old" >/dev/null || true; done
 echo "deploy: OK: $tag runs and /health answers"

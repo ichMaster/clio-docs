@@ -15,7 +15,7 @@ COMMANDS = {
     "docker": """echo "${CLIO_IMAGE_TAG:-$(sed -n 's/^CLIO_IMAGE_TAG=//p' .env)} $*" >> "$LOG"
 case "$*" in
   *pull\\ --quiet) exit "${PULL_FAILS:-0}" ;;
-  images*) printf 'v0.1.0\\nsha-1111111\\nsha-2222222\\n<none>\\n' ;;
+  images*) printf '%s\\n' ${IMAGES:-v0.1.0 sha-1111111 sha-2222222} '<none>' ;;
 esac""",
     "curl": """[ -n "${SICK:-}" ] || printf '{"status":"ok"}'""",
     "sleep": "true",
@@ -42,6 +42,7 @@ class Server:
         (self.folder / "data").mkdir(parents=True)
         (self.folder / "clio.env").write_text("CLIO_PASSWORD_HASH=private\n")
         (self.folder / ".env").write_text(f"CLIO_IMAGE_TAG={running}\n")
+        (self.folder / "working-tags").write_text(f"{running}\n")
         (self.folder / "compose.yaml").write_text("old")
 
     def deploy(self, *arguments: str, **environment: str) -> subprocess.CompletedProcess[str]:
@@ -57,6 +58,11 @@ class Server:
             capture_output=True,
             text=True,
         )
+
+    @property
+    def removed_images(self) -> list[str]:
+        calls = self.log.read_text().splitlines()
+        return [call.rpartition(":")[2] for call in calls if " rmi " in call]
 
     @property
     def tag(self) -> str:
@@ -147,3 +153,26 @@ def test_an_argument_is_never_ignored(server: Server, arguments: tuple[str, ...]
     server.prepare()
     server.deploy(*arguments)
     assert (server.tag, server.compose, server.log.read_text()) == ("sha-1111111", "old", "")
+
+
+def test_a_failed_version_is_never_the_one_to_go_back_to(server: Server) -> None:
+    server.prepare(running="sha-aaaaaaa")
+    for _ in range(2):
+        result = server.deploy("sha-bbbbbbb", SICK="yes")
+        assert "to go back: deploy/deploy.sh sha-aaaaaaa" in result.stderr
+
+
+def test_the_last_working_image_is_kept_after_a_failed_version(server: Server) -> None:
+    server.prepare(running="sha-aaaaaaa")
+    server.deploy("sha-bbbbbbb", SICK="yes")
+    images = "sha-ccccccc sha-bbbbbbb sha-aaaaaaa"
+    assert server.deploy("sha-ccccccc", IMAGES=images).returncode == 0
+    assert server.removed_images == ["sha-bbbbbbb"]
+
+
+def test_deploying_the_same_version_again_keeps_the_previous_image(server: Server) -> None:
+    server.prepare(running="sha-aaaaaaa")
+    images = "sha-bbbbbbb sha-aaaaaaa"
+    for _ in range(2):
+        assert server.deploy("sha-bbbbbbb", IMAGES=images).returncode == 0
+    assert server.removed_images == []

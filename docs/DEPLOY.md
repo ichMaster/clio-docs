@@ -12,7 +12,7 @@ In the examples, replace `server.example.ts.net` with the server's name in Tails
 | Your computer, this repository | `deploy/deploy.sh`, and `deploy/.server` with the SSH name of the server (git ignores it) |
 | Server, `~/clio-docs/clio.env` | The configuration and the secrets. You write it; no script reads or copies it |
 | Server, `~/clio-docs/data/` | The library: the SQLite file |
-| Server, `~/clio-docs/compose.yaml` and `.env` | Written by the script: the container and the tag of the image that runs |
+| Server, `~/clio-docs/compose.yaml`, `.env` and `working-tags` | Written by the script: the container, the tag of the image that was started, and the last two tags that worked |
 
 ## First deployment
 
@@ -72,7 +72,7 @@ deploy/deploy.sh            # the current commit; wait until its CI run has pass
 deploy/deploy.sh v0.1.0     # or a release
 ```
 
-The script downloads the image before it touches the running service, so a missing image changes nothing. The restart takes a few seconds, and everyone stays signed in. The script keeps the new image and the previous one and removes older images of Clio Docs.
+The script downloads the image before it touches the running service, so a missing image changes nothing. The restart takes a few seconds, and everyone stays signed in. The script keeps the new image and the previous one that worked, and removes the other images of Clio Docs.
 
 To go back, run the script with the earlier tag; it prints that tag when an update fails. An older image cannot always read a database that a newer one has changed. The release notes say when that is the case.
 
