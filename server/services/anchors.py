@@ -94,6 +94,9 @@ class _Search:
         block = self._old[place]
         gap = self._old_gaps[place]
         near = [j for j, new_gap in self._new_gaps.items() if new_gap == gap]
+        for j in near:
+            if j + 1 in near and _is_split(block, self._new[j], self._new[j + 1]):
+                return j
         far = [j for j, new_gap in self._new_gaps.items() if new_gap != gap]
         parts = [j for j in near if _is_part(self._new[j], block)]
         if sum(_share(block, self._new[j]) for j in parts) >= MOVED:
@@ -145,6 +148,15 @@ def _is_inside(old: _Words, new: _Words) -> bool:
     if len(old.text) < SHORT:
         return f" {old.text} " in f" {new.text} "
     return _share(old, new) >= WHOLE
+
+
+def _is_split(old: _Words, first: _Words, second: _Words) -> bool:
+    """The old block goes on from the end of the first new one to the beginning of the second.
+
+    Spaces do not count, so the place of the split can also be inside a word.
+    """
+    start, rest = first.text.replace(" ", ""), second.text.replace(" ", "")
+    return old.text.replace(" ", "").startswith(start + rest[:SHORT])
 
 
 def _is_part(new: _Words, old: _Words) -> bool:

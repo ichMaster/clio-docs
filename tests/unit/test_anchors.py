@@ -41,6 +41,14 @@ def test_the_anchor_of_the_second_block(what: str, new_text: str, expected: int 
     assert move_anchors(ALL, new_text, [2]) == {2: expected}, what
 
 
+@pytest.mark.parametrize("block", [AIM, UKRAINIAN, "The end of the story.", "See below."])
+def test_a_split_at_any_place_leaves_the_comment_on_the_first_part(block: str) -> None:
+    text = f"# Plan\n\n{block}\n\n{RISK}\n"
+    for place in range(1, len(block)):
+        parts = f"{block[:place].rstrip()}\n\n{block[place:].lstrip()}"
+        assert move_anchors(text, text.replace(block, parts), [2]) == {2: 2}, parts
+
+
 def test_a_deleted_block_does_not_take_the_place_of_its_edited_neighbour() -> None:
     new = ALL.replace(f"{AIM}\n\n", "").replace("largest risk", "greatest risk")
     assert move_anchors(ALL, new, [2, 3]) == {2: None, 3: 2}

@@ -130,7 +130,7 @@ When a new version is created, the server compares the blocks of the old and new
 | Merged into another block | The anchor goes to the merged block |
 | Deleted | The comment closes |
 
-`move_anchors` in `server/services/anchors.py` does this for every new version, whether the user edited the text, accepted a proposal or restored an old version. Blocks with the same text are found first. What remains between them is compared by the sequences of three characters that two blocks have in common, so an ending or a corrected letter counts little.
+`move_anchors` in `server/services/anchors.py` does this for every new version, whether the user edited the text, accepted a proposal or restored an old version. Blocks with the same text are found first. What remains between them is compared by the sequences of three characters that two blocks have in common, so an ending or a corrected letter counts little. A split is recognised first: the old block goes on from the end of one new block to the beginning of the next, also when the split is inside a word.
 
 The comparison must decide whether a block was edited or was deleted and replaced by another one. A block between the same neighbours counts as edited from a similarity of 0.3, one that would also have moved from 0.5. `tools/anchor_threshold.py` edits the 268 longer blocks of the sample documents and the specification in ways whose result is known; wrong results in per cent on 2026-12-25:
 
