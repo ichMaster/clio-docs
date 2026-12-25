@@ -16,11 +16,9 @@ In the examples, replace `server.example.ts.net` with the server's name in Tails
 
 ## First deployment
 
-You need Docker with the compose plugin and Tailscale on the server, and an SSH key that lets your computer in. The user on the server must have the id 1000 (`id -u`), because the container writes to `data/` with that id.
+You need Docker with the compose plugin and Tailscale on the server, and an SSH key that lets your computer in. The user on the server must have the id 1000 (`id -u`), because the container writes to `data/` with that id. The image is public, like this repository, so the server needs no sign-in to download it.
 
-1. **Make the image public.** GitHub makes a new package private. Open GitHub → your profile → Packages → `clio-docs` → Package settings → Change visibility → Public. The image contains only what is in this public repository.
-
-2. **Make the password hash.** On the server:
+1. **Make the password hash.** On the server:
 
    ```bash
    docker run --rm -it ghcr.io/ichmaster/clio-docs:edge python -m server.hash_password
@@ -28,7 +26,7 @@ You need Docker with the compose plugin and Tailscale on the server, and an SSH 
 
    Type the password twice. The command prints one line that starts with `CLIO_PASSWORD_HASH=`.
 
-3. **Write the configuration.** On the server:
+2. **Write the configuration.** On the server:
 
    ```bash
    mkdir -p ~/clio-docs/data
@@ -43,7 +41,7 @@ You need Docker with the compose plugin and Tailscale on the server, and an SSH 
 
    The address must be exactly the one you will open in the browser, with its port. With another address, signing in is refused.
 
-4. **Connect Tailscale.** On the server, once; the setting survives a reboot:
+3. **Connect Tailscale.** On the server, once; the setting survives a reboot:
 
    ```bash
    sudo tailscale serve --bg --https=8220 http://127.0.0.1:8220
@@ -52,7 +50,7 @@ You need Docker with the compose plugin and Tailscale on the server, and an SSH 
 
    Other services on other ports of the same name are not affected. Do not use `tailscale funnel`: it would open the service to the internet.
 
-5. **Deploy.** On your computer, in this repository:
+4. **Deploy.** On your computer, in this repository:
 
    ```bash
    echo "the SSH name of the server" > deploy/.server
@@ -62,7 +60,7 @@ You need Docker with the compose plugin and Tailscale on the server, and an SSH 
 
    The last line must be `deploy: OK: … runs and /health answers`.
 
-6. **Check.** Connect the computer and the phone to Tailscale, open `https://server.example.ts.net:8220` on both and sign in.
+5. **Check.** Connect the computer and the phone to Tailscale, open `https://server.example.ts.net:8220` on both and sign in.
 
 ## Update
 
@@ -78,7 +76,7 @@ To go back, run the script with the earlier tag; it prints that tag when an upda
 
 ## Change the password
 
-Repeat step 2, replace the line in `clio.env`, and on the server run:
+Repeat step 1, replace the line in `clio.env`, and on the server run:
 
 ```bash
 cd ~/clio-docs && docker compose up --detach
