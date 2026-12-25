@@ -15,6 +15,7 @@ from server.services.changes import Change, Conflict, apply_changes, merge
 from server.services.comments import CommentClosed, find_comment, is_out_of_date, version_of
 from server.services.errors import NotFound
 from server.services.library import find_document, visible_folders
+from server.services.runs import check_run, comment_of_run, queue_run
 from server.services.versions import (
     DocumentText,
     add_version,
@@ -26,7 +27,9 @@ from server.services.versions import (
     reject,
 )
 
-Refusal = Literal["document_changed", "proposal_out_of_date", "proposal_decided"]
+Refusal = Literal[
+    "document_changed", "proposal_out_of_date", "proposal_decided", "proposal_without_comment"
+]
 
 
 @dataclass(frozen=True)
@@ -95,8 +98,12 @@ class Proposals:
         changes: Sequence[Change],
         comment_id: int | None = None,
         note: str | None = None,
+        run_id: int | None = None,
     ) -> int:
         with self._database.write() as session:
+            if run_id is not None:
+                comment_id = comment_id or comment_of_run(session, run_id)
+                check_run(session, run_id, comment_id)
             document = find_document(session, document_id)
             base = version_of(session, document, base_version_id)
             comment = _open_comment(session, document, comment_id)
@@ -116,6 +123,7 @@ class Proposals:
             proposal = Proposal(
                 document_id=document.id,
                 comment_id=comment_id,
+                agent_run_id=run_id,
                 base_version_id=base.id,
                 agent_name=agent_name,
                 text=text,
@@ -208,6 +216,21 @@ class Proposals:
             reject(session, self._clock(), proposal, "by_user")
             if proposal.comment_id is not None:
                 announce_comment(session, session.get_one(Comment, proposal.comment_id))
+
+    def redo(self, proposal_id: int) -> None:
+        """Reject a proposal that is out of date, and ask Tiro for one that fits the text."""
+        with self._database.write() as session:
+            now = self._clock()
+            proposal, document = _find(session, proposal_id)
+            if proposal.state != "pending":
+                raise ProposalRefused("proposal_decided", _review(session, proposal, document))
+            if not is_out_of_date(session, document, proposal):
+                raise ProposalRefused("document_changed", _review(session, proposal, document))
+            if proposal.comment_id is None:
+                current = _review(session, proposal, document)
+                raise ProposalRefused("proposal_without_comment", current)
+            reject(session, now, proposal, "out_of_date")
+            queue_run(session, now, session.get_one(Comment, proposal.comment_id))
 
 
 def _open_comment(session: Session, document: Document, comment_id: int | None) -> Comment | None:

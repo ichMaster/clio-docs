@@ -68,6 +68,7 @@ def test_the_comment_record(signed_in: TestClient, document: dict, propose: Prop
                 "close_reason": None,
                 "closed_at": None,
                 "status": "ready",
+                "failure": None,
                 "block_index": 2,
                 "block_text": "The first paragraph.",
                 "replies": [{"id": reply.json()["id"], "text": "Please.", **author}],

@@ -131,7 +131,7 @@ Reading, chat and decisions on proposals are the priority on a phone. Editing te
 
 ### UC-11. Restore Tiro's access to Claude
 
-1. The authorization expires, is revoked or was never set up. New comments show "Tiro is not connected to Claude".
+1. The authorization expires, is revoked or was never set up. New comments show "Tiro is not connected to Claude" with a link to Settings.
 2. Settings shows the same state with the steps to authorize again. The user performs them on the server, as described in [ACCESS.md](ACCESS.md#tiro-and-the-claude-subscription).
 3. The user presses "Try again" on the affected comments.
 
@@ -151,12 +151,13 @@ A comment has two stored states, open and closed. The status shown to the user i
 | Status | Meaning | What the user can do |
 | --- | --- | --- |
 | Open | No agent has answered, or the last entry is the user's | Reply, close |
-| Waiting for Tiro | In the queue | Close |
-| Tiro is working | A run is in progress | Close |
+| Waiting for Tiro | In the queue | Reply, close |
+| Tiro is working | A run is in progress | Reply, which makes Tiro begin again with the whole thread; close |
 | Proposal ready | A proposal is pending | Review, reply, close |
 | Proposal out of date | The same part of the text changed after the proposal was made | Ask for a new proposal, reply, close |
 | Tiro replied | The last entry is the reply of an agent, here Tiro | Reply, close |
-| Tiro could not answer | The run failed | Try again, reply, close |
+| Tiro could not answer | The run failed; the card says why | Try again, reply, close |
+| Tiro is not connected to Claude | The run failed because the authorization is missing or has ended (UC-11) | Open Settings, try again, reply, close |
 | Proposal rejected | The user rejected the last proposal | Reply, close |
 | Closed | A proposal was accepted, the paragraph was deleted, or the user closed the comment | Read, reopen |
 

@@ -47,7 +47,9 @@ export class Service {
 
   async run(): Promise<void> {
     // As in the container: the client's address comes from X-Forwarded-For.
-    const child = spawn(PYTHON, ['-m', 'server', '--behind-proxy', '--port', String(this.port)], {
+    // `tests.tiro` is the service with a scripted agent in the place of Claude.
+    const options = ['--behind-proxy', '--port', String(this.port)];
+    const child = spawn(PYTHON, ['-m', 'tests.tiro', ...options], {
       cwd: ROOT,
       env: {
         PATH: process.env.PATH,

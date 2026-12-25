@@ -1,7 +1,8 @@
 """The FastAPI application: REST addresses, the interface's pages and `/health`."""
 
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -19,17 +20,28 @@ from server.config import HOME_PORT, Settings
 from server.database import Database
 from server.errors import add_error_handlers
 from server.mcp_server import MCP_PATH, create_mcp_server, mcp_application
-from server.services.agent_tokens import AgentTokens
+from server.services.agent_tokens import TIRO, AgentTokens, Caller
 from server.services.comments import Comments
 from server.services.export import Export
 from server.services.library import Library
 from server.services.maintenance import Maintenance
 from server.services.proposals import Proposals
+from server.services.runs import Runs, RunTokens
 from server.services.sessions import Sessions
 from server.services.sign_in import SignIn
 from server.services.texts import Texts
+from server.tiro.queue import LIMIT, Answer, Connection, Queue
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web" / "dist"
+
+
+@dataclass(frozen=True)
+class Tiro:
+    """The built-in agent, and the port of the MCP server that it connects to."""
+
+    answer: Answer
+    port: int
+    limit: float = LIMIT
 
 
 def create_app(
@@ -37,7 +49,9 @@ def create_app(
     web_dir: Path = WEB_DIR,
     clock: Clock = utc_now,
     home_port: int = HOME_PORT,
+    tiro: Tiro | None = None,
 ) -> FastAPI:
+    """Without `tiro` the comments wait in the queue; some tests need nothing more."""
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     database = Database(settings.data_dir / "clio.db")
     database.migrate()
@@ -49,14 +63,38 @@ def create_app(
     tokens = AgentTokens(database, clock)
     comments = Comments(database, clock)
     proposals = Proposals(database, clock)
-    mcp = create_mcp_server(settings.public_url, tokens.agent, library, texts, comments, proposals)
+    run_tokens = RunTokens()
+
+    def caller(token: str) -> Caller | None:
+        run_id = run_tokens.run(token)
+        if run_id is not None:
+            return Caller(TIRO, run_id)
+        name = tokens.agent(token)
+        return None if name is None else Caller(name)
+
+    mcp = create_mcp_server(settings.public_url, caller, library, texts, comments, proposals)
     mcp_app = mcp_application(mcp, settings.public_url)
+    connection = Connection(database.events, settings.has_claude_token)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        async with maintenance.running(), mcp.session_manager.run():
+        async with AsyncExitStack() as running:
+            running.callback(database.close)
+            await running.enter_async_context(maintenance.running())
+            await running.enter_async_context(mcp.session_manager.run())
+            if tiro is not None:
+                mcp_url = f"http://127.0.0.1:{tiro.port}{MCP_PATH}"
+                queue = Queue(
+                    Runs(database, clock),
+                    run_tokens,
+                    database.events,
+                    connection,
+                    tiro.answer,
+                    mcp_url,
+                    tiro.limit,
+                )
+                await running.enter_async_context(queue.running())
             yield
-        database.close()
 
     app = FastAPI(
         title="Clio Docs",
@@ -68,7 +106,8 @@ def create_app(
     )
     app.add_middleware(Guard, settings=settings, sessions=sessions, home_port=home_port)
     add_error_handlers(app)
-    app.include_router(session_router(SignIn(settings.password_hash, clock), sessions))
+    sign_in = SignIn(settings.password_hash, clock)
+    app.include_router(session_router(sign_in, sessions, connection))
     app.include_router(library_router(library, texts, Export(database), clock))
     app.include_router(comments_router(comments, proposals))
     app.include_router(tokens_router(tokens, f"{settings.public_url}{MCP_PATH}"))

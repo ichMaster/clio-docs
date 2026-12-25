@@ -13,6 +13,7 @@ from server.errors import ApiError
 from server.services.devices import device_name
 from server.services.sessions import Sessions
 from server.services.sign_in import SignIn, TooManyAttempts, WrongPassword
+from server.tiro.queue import Connection, ConnectionState
 
 
 class LoginRequest(BaseModel):
@@ -21,6 +22,7 @@ class LoginRequest(BaseModel):
 
 class SessionResponse(BaseModel):
     valid: bool
+    tiro: ConnectionState
 
 
 class DeviceResponse(BaseModel):
@@ -31,7 +33,7 @@ class DeviceResponse(BaseModel):
     current: bool
 
 
-def session_router(sign_in: SignIn, sessions: Sessions) -> APIRouter:
+def session_router(sign_in: SignIn, sessions: Sessions, connection: Connection) -> APIRouter:
     router = APIRouter(prefix="/api")
 
     @router.post("/login", status_code=204)
@@ -59,7 +61,7 @@ def session_router(sign_in: SignIn, sessions: Sessions) -> APIRouter:
 
     @router.get("/session")
     def current_session() -> SessionResponse:
-        return SessionResponse(valid=True)
+        return SessionResponse(valid=True, tiro=connection.state)
 
     @router.get("/sessions")
     def list_sessions(request: Request) -> list[DeviceResponse]:

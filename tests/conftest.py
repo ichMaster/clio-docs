@@ -1,6 +1,6 @@
 import time
 from collections.abc import Callable, Iterator
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -11,7 +11,7 @@ import pytest
 import uvicorn
 from fastapi.testclient import TestClient
 
-from server.app import create_app
+from server.app import Tiro, create_app
 from server.config import Settings
 from server.database import Database
 from server.listening import Server, open_port
@@ -21,8 +21,10 @@ from server.services.comments import CommentItem, Comments, Place
 from server.services.library import Library
 from server.services.passwords import hash_password
 from server.services.proposals import Proposals
+from server.services.runs import Runs
 from server.services.texts import Texts
 from server.services.versions import DocumentText
+from server.tiro.queue import LIMIT, Answer
 from tests.agent import Agent
 
 PASSWORD = "correct horse battery"
@@ -49,6 +51,7 @@ class Services:
     texts: Texts
     comments: Comments
     proposals: Proposals
+    runs: Runs
 
     def comment(self, document_id: int, block: int, text: str = "Shorter.") -> int:
         """The user's comment on a block of the draft."""
@@ -64,9 +67,12 @@ class Services:
         comment_id: int | None = None,
         agent: str = "Agent",
         base: int | None = None,
+        run_id: int | None = None,
     ) -> int:
         base = base or self.texts.get(document_id).current_version_id
-        return self.proposals.create(agent, document_id, base, changes, comment_id, "A note")
+        return self.proposals.create(
+            agent, document_id, base, changes, comment_id, "A note", run_id
+        )
 
     def accept(self, proposal_id: int) -> DocumentText:
         revision = self.proposals.review(proposal_id).draft_revision
@@ -111,7 +117,7 @@ def database(tmp_path: Path) -> Iterator[Database]:
 
 @pytest.fixture
 def services(database: Database, clock: FakeClock) -> Services:
-    parts = (kind(database, clock) for kind in (Library, Texts, Comments, Proposals))
+    parts = (kind(database, clock) for kind in (Library, Texts, Comments, Proposals, Runs))
     return Services(database, *parts)
 
 
@@ -130,29 +136,52 @@ def browser(settings: Settings, web_dir: Path, clock: FakeClock) -> Iterator[Bro
         yield open_browser
 
 
-@pytest.fixture
-def address(settings: Settings, web_dir: Path, clock: FakeClock) -> Iterator[str]:
-    """The service on a port of its own, for what a test client cannot do: streams and MCP."""
+@contextmanager
+def serve(
+    settings: Settings,
+    web_dir: Path,
+    clock: FakeClock,
+    answer: Answer | None = None,
+    limit: float = LIMIT,
+) -> Iterator[str]:
+    """The service on a port of its own, with Tiro if there is an `answer`."""
     port = open_port("127.0.0.1", 0)
-    address = f"http://127.0.0.1:{port.getsockname()[1]}"
-    app = create_app(replace(settings, public_url=address), web_dir, clock)
+    number = port.getsockname()[1]
+    address = f"http://127.0.0.1:{number}"
+    tiro = Tiro(answer, number, limit) if answer else None
+    app = create_app(replace(settings, public_url=address), web_dir, clock, tiro=tiro)
     config = uvicorn.Config(app, log_level="warning", timeout_graceful_shutdown=5)
     server = Server(config, app.state.events)
     thread = Thread(target=server.run, kwargs={"sockets": [port]})
     thread.start()
     while not server.started and thread.is_alive():
         time.sleep(0.01)
-    yield address
-    server.should_exit = True
-    thread.join(timeout=10)
-    assert not thread.is_alive()
+    try:
+        yield address
+    finally:
+        server.should_exit = True
+        thread.join(timeout=10)
+        assert not thread.is_alive()
+
+
+@contextmanager
+def signed_in_user(address: str) -> Iterator[httpx2.Client]:
+    with httpx2.Client(base_url=address, headers={"Origin": address}) as client:
+        assert client.post("/api/login", json={"password": PASSWORD}).status_code == 204
+        yield client
+
+
+@pytest.fixture
+def address(settings: Settings, web_dir: Path, clock: FakeClock) -> Iterator[str]:
+    """The service on a port of its own, for what a test client cannot do: streams and MCP."""
+    with serve(settings, web_dir, clock) as address:
+        yield address
 
 
 @pytest.fixture
 def user(address: str) -> Iterator[httpx2.Client]:
     """The signed-in user of the service at `address`."""
-    with httpx2.Client(base_url=address, headers={"Origin": address}) as client:
-        assert client.post("/api/login", json={"password": PASSWORD}).status_code == 204
+    with signed_in_user(address) as client:
         yield client
 
 

@@ -20,6 +20,7 @@ from pydantic import AnyHttpUrl, BaseModel, Field, StringConstraints
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 
+from server.services.agent_tokens import Caller
 from server.services.changes import Change, ChangeRefused
 from server.services.comments import (
     BlockDeleted,
@@ -32,10 +33,16 @@ from server.services.comments import (
 from server.services.errors import NotFound
 from server.services.library import Library
 from server.services.proposals import NoChange, Proposals, WrongComment
+from server.services.runs import OtherComment, RunEnded
 from server.services.texts import Texts
 
 MCP_PATH = "/mcp"
 MAX_WRITTEN = 20_000  # characters of a comment, a reply or a note
+PART = 100_000  # characters of a document in one answer; a book does not fit into a conversation
+BLOCK_COST = 60  # characters around the text of a block in the answer
+# Claude Code puts an answer of more than 50,000 characters into a file, and Tiro has no tool to
+# open files. This asks for the largest limit that it allows.
+LONG_ANSWER = {"anthropic/maxResultSizeChars": 500_000}
 
 INSTRUCTIONS = """\
 Clio Docs is a library of Markdown documents that belong to one user. The user leaves comments on
@@ -81,6 +88,11 @@ class DocumentTextOut(BaseModel):
     name: str
     version_id: int
     blocks: list[BlockOut]
+    next_block: int | None = Field(
+        description="Empty at the end of the document. Otherwise call read_document again with "
+        "this first_block if you need more of it. A different version_id then means that the "
+        "text has changed, and the numbers may have moved"
+    )
 
 
 class ReplyOut(BaseModel):
@@ -130,29 +142,32 @@ class ChangeIn(BaseModel):
 class _Verifier:
     """Checks every request, so a revoked token stops working at once."""
 
-    def __init__(self, agent: Callable[[str], str | None]) -> None:
-        self._agent = agent
+    def __init__(self, caller: Callable[[str], Caller | None]) -> None:
+        self._caller = caller
 
     async def verify_token(self, token: str) -> AccessToken | None:
-        name = await run_in_threadpool(self._agent, token)
-        return None if name is None else AccessToken(token=token, client_id=name, scopes=[])
+        caller = await run_in_threadpool(self._caller, token)
+        if caller is None:
+            return None
+        claims = {"run": caller.run_id}
+        return AccessToken(token=token, client_id=caller.name, scopes=[], claims=claims)
 
 
 def create_mcp_server(
     public_url: str,
-    agent: Callable[[str], str | None],
+    caller: Callable[[str], Caller | None],
     library: Library,
     texts: Texts,
     comments: Comments,
     proposals: Proposals,
 ) -> MCPServer:
-    """`agent` finds the name that belongs to a token."""
+    """`caller` finds out who has a token."""
     url = AnyHttpUrl(public_url)
     server = MCPServer(
         name="clio-docs",
         title="Clio Docs",
         instructions=INSTRUCTIONS,
-        token_verifier=_Verifier(agent),
+        token_verifier=_Verifier(caller),
         # The SDK is made for OAuth and asks for an issuer. There is none: tokens are made in
         # Settings and checked above.
         auth=AuthSettings(
@@ -180,19 +195,26 @@ def create_mcp_server(
             ],
         )
 
-    @server.tool()
-    def read_document(document_id: int) -> DocumentTextOut:
-        """Read the current text of a document as numbered Markdown blocks, with its version_id."""
-        with _explained(document_id):
+    @server.tool(meta=LONG_ANSWER)
+    def read_document(
+        document_id: int, first_block: Annotated[int, Field(ge=1)] = 1
+    ) -> DocumentTextOut:
+        """Read the current text of a document as numbered Markdown blocks, with its version_id.
+
+        A long document comes in parts: next_block says where the next one begins.
+        """
+        with _explained(document_id, block=first_block):
             document, blocks = texts.read(document_id)
+            part, next_block = _part(blocks, first_block)
         return DocumentTextOut(
             document_id=document.id,
             name=document.name,
             version_id=document.current_version_id,
-            blocks=[BlockOut(number=number, text=text) for number, text in blocks],
+            blocks=part,
+            next_block=next_block,
         )
 
-    @server.tool()
+    @server.tool(meta=LONG_ANSWER)
     def list_comments(document_id: int, state: Shown = "open") -> CommentsOut:
         """List the comments of a document with their replies and proposals."""
         with _explained(document_id):
@@ -237,20 +259,26 @@ def create_mcp_server(
         document_id: int, version_id: int, block_index: int, text: Written
     ) -> CreatedOut:
         """Leave a comment on a block. The numbers come from read_document."""
+        caller = _caller()
         with _explained(document_id, version_id, block_index):
             return CreatedOut(
-                id=comments.create_by_agent(_name(), document_id, version_id, block_index, text)
+                id=comments.create_by_agent(
+                    caller.name, document_id, version_id, block_index, text, caller.run_id
+                )
             )
 
     @server.tool()
     def reply_to_comment(comment_id: int, text: Written) -> CreatedOut:
         """Reply to an open comment, for example to answer a question or to ask one."""
+        caller = _caller()
         try:
-            return CreatedOut(id=comments.reply(comment_id, text, _name()))
+            return CreatedOut(id=comments.reply(comment_id, text, caller.name, caller.run_id))
         except NotFound:
             raise ToolError(_no_comment(comment_id)) from None
         except CommentClosed:
             raise ToolError(_closed(comment_id)) from None
+        except (RunEnded, OtherComment) as error:
+            raise ToolError(_not_this_run(error)) from None
 
     @server.tool()
     def create_proposal(
@@ -267,15 +295,17 @@ def create_mcp_server(
         earlier proposal for the same comment is then replaced. The note is one or two sentences
         for the user about the change.
         """
+        caller = _caller()
         with _explained(document_id, base_version_id, comment_id=comment_id):
             return CreatedOut(
                 id=proposals.create(
-                    _name(),
+                    caller.name,
                     document_id,
                     base_version_id,
                     [Change(change.action, change.block, change.text) for change in changes],
                     comment_id,
                     note,
+                    caller.run_id,
                 )
             )
 
@@ -299,14 +329,43 @@ def mcp_application(server: MCPServer, public_url: str) -> Starlette:
     )
 
 
-def _name() -> str:
+def _part(
+    blocks: list[tuple[int | None, str]], first_block: int
+) -> tuple[list[BlockOut], int | None]:
+    """The blocks from this one on that fit into an answer, and the number of the one after them.
+
+    A part has at least one block. Link definitions stay with the block in front of them.
+    """
+    start = 0
+    if first_block > 1:
+        numbers = [number for number, _text in blocks]
+        if first_block not in numbers:
+            raise NoSuchBlock(max((number for number in numbers if number), default=0))
+        start = numbers.index(first_block)
+    part: list[BlockOut] = []
+    size = 0
+    for number, text in blocks[start:]:
+        size += len(text) + BLOCK_COST
+        if size > PART and part and number is not None:
+            return part, number
+        part.append(BlockOut(number=number, text=text))
+    return part, None
+
+
+def _caller() -> Caller:
     token = get_access_token()
     assert token is not None, "the SDK refuses requests without a token"
-    return token.client_id
+    return Caller(token.client_id, (token.claims or {}).get("run"))
 
 
 def _no_comment(comment_id: int | None) -> str:
     return f"There is no comment {comment_id} here. Call list_comments for the comments there are."
+
+
+def _not_this_run(error: RunEnded | OtherComment) -> str:
+    if isinstance(error, OtherComment):
+        return f"You were asked to answer comment {error.comment_id}, and only this one."
+    return "Your time for this comment is over, and nothing was saved. Stop now."
 
 
 def _closed(comment_id: int | None) -> str:
@@ -342,6 +401,8 @@ def _explained(
         message = _no_comment(comment_id)
     except CommentClosed:
         message = _closed(comment_id)
+    except (RunEnded, OtherComment) as error:
+        message = _not_this_run(error)
     except NoChange:
         message = (
             "The changes leave the text as it is, so there is nothing to propose. If there is "

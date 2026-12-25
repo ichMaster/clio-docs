@@ -10,14 +10,17 @@ import sys
 
 import uvicorn
 
-from server.app import WEB_DIR, create_app
+from server.app import WEB_DIR, Tiro, create_app
 from server.config import HOME_PORT, ConfigError, load_settings
 from server.listening import ProxyHeaders, Server, open_port
+from server.tiro.claude import Claude
+from server.tiro.queue import Answer
 
 STOP_WITHIN = 8  # seconds for the requests that are running; Docker waits 10
 
 
-def main() -> None:
+def main(answer: Answer | None = None) -> None:
+    """Tests give another `answer`, because they must not call Claude."""
     parser = argparse.ArgumentParser(prog="python -m server", description="Clio Docs")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8220)
@@ -35,7 +38,8 @@ def main() -> None:
         settings = load_settings(os.environ)
     except ConfigError as error:
         sys.exit(f"Configuration: {error}")
-    app = create_app(settings, WEB_DIR, home_port=args.home_port)
+    tiro = Tiro(answer or Claude(settings.tiro_model), args.port)
+    app = create_app(settings, WEB_DIR, home_port=args.home_port, tiro=tiro)
     ports = [args.port, args.home_port] if settings.home_url else [args.port]
     server = Server(
         uvicorn.Config(

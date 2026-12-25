@@ -117,6 +117,30 @@ class Comment(Base):
     closed_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
 
+def _of_run() -> Mapped[int | None]:
+    """The run of Tiro that wrote this; empty for everyone else. Both go with their comment."""
+    return mapped_column(ForeignKey("agent_run.id"), index=True)
+
+
+class AgentRun(Base):
+    """One attempt of Tiro to answer a comment. The rows are the queue; see services/runs.py."""
+
+    __tablename__ = "agent_run"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    comment_id: Mapped[int] = mapped_column(
+        ForeignKey("comment.id", ondelete="CASCADE"), index=True
+    )
+    # "queued", "running", "done", "failed" or "cancelled"
+    state: Mapped[str] = mapped_column(String(10), index=True)
+    error: Mapped[str | None] = mapped_column(String(20))  # why it failed
+    starts: Mapped[int]  # more than one after a restart of the service
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)  # when the user asked for it last
+    started_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+
 class CommentReply(Base):
     __tablename__ = "comment_reply"
     __table_args__ = {"sqlite_autoincrement": True}
@@ -129,6 +153,7 @@ class CommentReply(Base):
     author_name: Mapped[str | None] = mapped_column(String(100))
     text: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    agent_run_id: Mapped[int | None] = _of_run()
 
 
 class Proposal(Base):
@@ -145,6 +170,7 @@ class Proposal(Base):
     comment_id: Mapped[int | None] = mapped_column(
         ForeignKey("comment.id", ondelete="CASCADE"), index=True
     )
+    agent_run_id: Mapped[int | None] = _of_run()
     base_version_id: Mapped[int] = mapped_column(ForeignKey("version.id", ondelete="CASCADE"))
     agent_name: Mapped[str] = mapped_column(String(100))
     text: Mapped[str] = mapped_column(Text)

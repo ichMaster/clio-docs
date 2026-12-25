@@ -9,11 +9,13 @@ from sqlalchemy.orm import Session
 
 from server.clock import Clock
 from server.database import Database
-from server.models import Comment, CommentReply, Document, Proposal, Version
+from server.models import AgentRun, Comment, CommentReply, Document, Proposal, Version
+from server.services.agent_tokens import TIRO
 from server.services.anchors import block_texts, move_anchors
 from server.services.changes import merge
 from server.services.errors import NotFound
 from server.services.library import find_document
+from server.services.runs import ACTIVE, check_run, last_run, queue_run
 from server.services.versions import (
     DocumentChanged,
     add_version,
@@ -25,7 +27,17 @@ from server.services.versions import (
 )
 
 # What the user sees about a comment; UX.md §States.
-Status = Literal["open", "ready", "out_of_date", "replied", "rejected", "closed"]
+Status = Literal[
+    "open",
+    "waiting",
+    "working",
+    "ready",
+    "out_of_date",
+    "replied",
+    "failed",
+    "rejected",
+    "closed",
+]
 Shown = Literal["open", "closed", "all"]
 
 
@@ -71,6 +83,7 @@ class CommentItem(Entry):
     close_reason: str | None
     closed_at: datetime | None
     status: Status
+    failure: str | None  # why Tiro could not answer, as long as it can try again
     block_index: int | None  # in the current text; nothing when the block was deleted
     block_text: str
     replies: list[Entry]
@@ -125,10 +138,17 @@ class Comments:
             return self._add(session, version, block, text, None)
 
     def create_by_agent(
-        self, agent_name: str, document_id: int, version_id: int, block_index: int, text: str
+        self,
+        agent_name: str,
+        document_id: int,
+        version_id: int,
+        block_index: int,
+        text: str,
+        run_id: int | None = None,
     ) -> int:
         """The agent has read a version, so the number is moved to where the block is now."""
         with self._database.write() as session:
+            check_run(session, run_id)
             document = find_document(session, document_id)
             read = version_of(session, document, version_id)
             blocks = len(block_texts(read.text))
@@ -140,8 +160,16 @@ class Comments:
                 raise BlockDeleted
             return self._add(session, version, block, text, agent_name)
 
-    def reply(self, comment_id: int, text: str, agent_name: str | None = None) -> int:
+    def reply(
+        self,
+        comment_id: int,
+        text: str,
+        agent_name: str | None = None,
+        run_id: int | None = None,
+    ) -> int:
+        """A reply of the user asks Tiro again. One of an agent does not."""
         with self._database.write() as session:
+            check_run(session, run_id, comment_id)
             comment = find_comment(session, comment_id)
             if comment.state != "open":
                 raise CommentClosed
@@ -151,11 +179,24 @@ class Comments:
                 author_name=agent_name,
                 text=text,
                 created_at=self._clock(),
+                agent_run_id=run_id,
             )
             session.add(reply)
             session.flush()
             announce_comment(session, comment)
+            if agent_name is None:
+                queue_run(session, self._clock(), comment)
             return reply.id
+
+    def retry(self, comment_id: int) -> None:
+        """Ask Tiro again after a failure."""
+        with self._database.write() as session:
+            comment = find_comment(session, comment_id)
+            if comment.state != "open":
+                raise CommentClosed
+            run = last_run(session, comment.id)
+            if run is not None and run.state == "failed":
+                queue_run(session, self._clock(), comment)
 
     def close(self, comment_id: int) -> None:
         with self._database.write() as session:
@@ -200,6 +241,8 @@ class Comments:
         session.add(comment)
         session.flush()
         announce_comment(session, comment)
+        if agent_name != TIRO:  # it would go on answering itself (A6)
+            queue_run(session, self._clock(), comment)
         return comment.id
 
 
@@ -303,6 +346,8 @@ def _comment(
         )
         for proposal in proposals
     ]
+    run = last_run(session, comment.id)
+    has_failed = comment.state == "open" and run is not None and run.state == "failed"
     return CommentItem(
         id=comment.id,
         author_type=comment.author_type,
@@ -312,7 +357,8 @@ def _comment(
         state=comment.state,
         close_reason=comment.close_reason,
         closed_at=comment.closed_at,
-        status=_status(comment, replies, items),
+        status=_status(comment, replies, items, run, _has_answered(run, replies, proposals)),
+        failure=run.error if has_failed else None,
         block_index=place,
         block_text=comment.block_text,
         replies=[
@@ -323,15 +369,44 @@ def _comment(
     )
 
 
-def _status(comment: Comment, replies: list[CommentReply], proposals: list[ProposalItem]) -> Status:
+def _has_answered(
+    run: AgentRun | None, replies: list[CommentReply], proposals: list[Proposal]
+) -> bool:
+    return run is not None and run.id in {row.agent_run_id for row in (*replies, *proposals)}
+
+
+def _status(
+    comment: Comment,
+    replies: list[CommentReply],
+    proposals: list[ProposalItem],
+    run: AgentRun | None,
+    has_answered: bool,
+) -> Status:
+    """What happened last decides. An external agent can answer while Tiro is still working."""
     if comment.state == "closed":
         return "closed"
-    pending = [proposal for proposal in proposals if proposal.state == "pending"]
+    is_active = run is not None and run.state in ACTIVE and not has_answered
+    asked_at = run.created_at if run is not None and is_active else None
+
+    pending = [
+        proposal
+        for proposal in proposals
+        if proposal.state == "pending" and (asked_at is None or proposal.created_at >= asked_at)
+    ]
     if pending:
         return "out_of_date" if all(item.is_out_of_date for item in pending) else "ready"
+
     rejected = [item.decided_at for item in proposals if item.reject_reason == "by_user"]
     last_rejected = max((time for time in rejected if time), default=None)
     last_reply = replies[-1] if replies else None
+    is_answered = last_reply is not None and last_reply.author_type == "agent"
+    answers = [last_rejected, last_reply.created_at if last_reply and is_answered else None]
+    last_answer = max((time for time in answers if time), default=None)
+    if run is not None and is_active and (last_answer is None or last_answer < run.created_at):
+        return "waiting" if run.state == "queued" else "working"
+    failed_at = run.finished_at if run is not None and run.state == "failed" else None
+    if failed_at is not None and (last_answer is None or last_answer <= failed_at):
+        return "failed"
     if last_rejected and (last_reply is None or last_reply.created_at <= last_rejected):
         return "rejected"
-    return "replied" if last_reply and last_reply.author_type == "agent" else "open"
+    return "replied" if is_answered else "open"

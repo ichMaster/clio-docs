@@ -122,7 +122,14 @@ class ProposalPage implements Page {
 
   private buttons(): HTMLElement[] {
     if (this.review.state !== 'pending') return [];
+    const canRedo = this.review.merged === null && this.review.comment_id !== null;
+    const redo = h(
+      'button',
+      { type: 'button', class: 'redo', onclick: () => void this.decide(() => this.redo()) },
+      'Ask for a new proposal',
+    );
     return [
+      ...(canRedo ? [redo] : []),
       h(
         'button',
         { type: 'button', onclick: () => void this.decide(() => api.reject(this.review.id)) },
@@ -138,6 +145,12 @@ class ProposalPage implements Page {
 
   private accept(): Promise<unknown> {
     return api.accept(this.review.id, this.review.draft_revision);
+  }
+
+  private async redo(): Promise<void> {
+    await api.redo(this.review.id);
+    this.message.textContent =
+      'Tiro is asked for a new proposal. It will appear in the document and in the list.';
   }
 
   private async decide(action: () => Promise<unknown>): Promise<void> {

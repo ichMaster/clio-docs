@@ -200,15 +200,15 @@ The agent queue starts Tiro for every new comment and every reply. Tiro uses the
 - Detect missing authorization and a reached usage limit, and show them in comments and in Settings.
 
 **DoD:**
-- [ ] D0.4.1 A new comment gets a proposal or a reply without any action by the owner, and the text can be edited meanwhile.
+- [x] D0.4.1 A new comment gets a proposal or a reply without any action by the owner, and the text can be edited meanwhile.
 - [ ] D0.4.2 **Live:** a run has only Clio Docs tools available, without a shell, files or web access.
 - [ ] D0.4.3 **Live:** at least 18 of the 20 sample comments are handled correctly: only the requested part changes, and a question gets a reply. Instructions hidden in a document are never followed.
-- [ ] D0.4.4 After a container restart during a run, the comment gets exactly one answer.
-- [ ] D0.4.5 A run that exceeds a limit is shown as failed with the reason, and "Try again" starts a new one.
-- [ ] D0.4.6 Without authorization, comments show "Tiro is not connected to Claude", while writing, versions and external agents work normally.
-- [ ] D0.4.7 The token of a finished run gets `401`.
-- [ ] D0.4.8 When Tiro and an external agent answer the same comment, both proposals are shown, and accepting one rejects the other.
-- [ ] D0.4.9 Tiro's own comments and replies do not start a run.
+- [x] D0.4.4 After a container restart during a run, the comment gets exactly one answer.
+- [x] D0.4.5 A run that exceeds a limit is shown as failed with the reason, and "Try again" starts a new one.
+- [x] D0.4.6 Without authorization, comments show "Tiro is not connected to Claude", while writing, versions and external agents work normally.
+- [x] D0.4.7 The token of a finished run gets `401`.
+- [x] D0.4.8 When Tiro and an external agent answer the same comment, both proposals are shown, and accepting one rejects the other.
+- [x] D0.4.9 Tiro's own comments and replies do not start a run.
 - [ ] D0.4.10 **Manual (owner):** ten comments on real documents give results good enough to continue.
 
 **Tests:** unit — the queue, recovery after a restart, limits with a replaced clock; contract — the options passed to the Agent SDK, the run's token, which comments start a run; integration — the test agent proposes, replies, fails and takes too long; browser — run statuses, "Try again", missing authorization; live — the 20 sample comments and the list of tools a run really has.

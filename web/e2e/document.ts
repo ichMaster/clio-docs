@@ -104,3 +104,28 @@ export class Agent {
     return id;
   }
 }
+
+export const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) <= 720;
+
+export const number = (page: Page, block: number) =>
+  page.getByRole('button', { name: `Comment on block ${block}`, exact: true });
+export const card = (page: Page, block: number) =>
+  page.getByRole('region', { name: `Comment on block ${block}`, exact: true });
+
+/** Write a comment as the user does. */
+export async function comment(page: Page, block: number, text: string): Promise<number> {
+  await number(page, block).click();
+  await page.getByLabel(`Comment on block ${block}`, { exact: true }).last().fill(text);
+  const [answer] = await Promise.all([
+    page.waitForResponse((response) => response.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Send to Tiro' }).click(),
+  ]);
+  await expect(card(page, block)).toContainText(text);
+  return ((await answer.json()) as { id: number }).id;
+}
+
+/** Open a proposal from its card; on a phone it has a page of its own. */
+export async function review(page: Page, agent = ''): Promise<void> {
+  await page.getByRole('button', { name: `Review: the proposal of ${agent}` }).click();
+  await expect(page.getByRole('button', { name: 'Accept' })).toBeVisible();
+}

@@ -56,6 +56,7 @@ test('a double click signs out one device, not also the next in the list', async
   await openSettings(page);
   const buttons = page.getByRole('button', { name: 'Sign out: iPhone, Safari' });
   await expect(buttons).toHaveCount(2);
+  await buttons.first().scrollIntoViewIfNeeded();
   const box = await buttons.first().boundingBox();
   if (!box) throw new Error('the button is not on the screen');
   const place = [box.x + box.width / 2, box.y + box.height / 2] as const;
@@ -214,7 +215,7 @@ test('UC-9 an agent gets the public address, whatever address the user has opene
   });
   await page.getByLabel('Name of the new token').fill('Claude Code');
   await page.getByRole('button', { name: 'Create token' }).click();
-  await expect(page.locator('code')).toHaveText([
+  await expect(page.locator('.created code')).toHaveText([
     /^clio_/,
     'https://docs.example.com/mcp',
     /clio-docs https:\/\/docs\.example\.com\/mcp --header/,

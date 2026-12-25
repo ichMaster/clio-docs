@@ -1,11 +1,13 @@
 import { ApiFailure, type Comment, type CommentProposal, type Entry, type Review } from '../api';
 import { h, keepFocus } from '../dom';
-import { errorText, proposalText, statusText } from '../texts';
+import { errorText, failureText, proposalText, statusText } from '../texts';
 import { TextField } from './field';
 
 /** What the user can do on a card. A failure is shown on the card. */
 export interface CardActions {
   reply(comment: Comment, text: string): Promise<void>;
+  /** Ask Tiro again after it could not answer. */
+  retry(comment: Comment): Promise<void>;
   close(comment: Comment): Promise<void>;
   reopen(comment: Comment): Promise<void>;
   /** Show the changes of a proposal in the text. */
@@ -13,6 +15,8 @@ export interface CardActions {
   hide(): void;
   accept(): Promise<void>;
   reject(proposal: number): Promise<void>;
+  /** Ask Tiro for a proposal in place of one that is out of date. */
+  redo(proposal: number): Promise<void>;
   signedOut(): void;
 }
 
@@ -105,7 +109,28 @@ export class Card {
         ),
       ];
     }
-    return [entry(comment, true), ...entries.flatMap(({ show }) => show())];
+    return [
+      entry(comment, true),
+      ...entries.flatMap(({ show }) => show()),
+      ...(comment.failure === null ? [] : this.failure(comment, comment.failure)),
+    ];
+  }
+
+  private failure(comment: Comment, failure: string): HTMLElement[] {
+    const isNotConnected = failure === 'not_connected';
+    return [
+      h(
+        'p',
+        { class: 'entry' },
+        failureText(failure),
+        ...(isNotConnected ? [' ', h('a', { href: '/settings' }, 'Open Settings')] : []),
+      ),
+      h(
+        'div',
+        { class: 'buttons' },
+        this.button('Try again', () => this.actions.retry(comment)),
+      ),
+    ];
   }
 
   private proposal(item: CommentProposal, reviewed: Reviewed | undefined): HTMLElement[] {
@@ -120,7 +145,12 @@ export class Card {
     const name = (text: string) => `${text}: the proposal of ${item.agent_name}`;
     const review = this.button('Review', () => this.actions.review(item.id), 'review');
     review.setAttribute('aria-label', name('Review'));
-    if (!isShown) return [about, ...result, h('div', { class: 'buttons' }, review)];
+    // Without a comment there is nothing that Tiro could answer.
+    const redo =
+      item.is_out_of_date && this.comment
+        ? [this.button('Ask for a new proposal', () => this.actions.redo(item.id))]
+        : [];
+    if (!isShown) return [about, ...result, h('div', { class: 'buttons' }, review, ...redo)];
 
     const accept = this.button('Accept', () => this.actions.accept(), 'accept');
     accept.disabled = !reviewed.canAccept || !reviewed.isSettled;
@@ -133,6 +163,7 @@ export class Card {
       h(
         'div',
         { class: 'buttons' },
+        ...redo,
         h(
           'button',
           { type: 'button', class: 'link', onclick: () => this.actions.hide() },

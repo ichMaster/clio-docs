@@ -12,6 +12,7 @@ DEFAULT_PORTS = {"http": 80, "https": 443}
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
 # Requests for CLIO_HOME_URL arrive on a port of their own; see server/listening.py.
 HOME_PORT = 8221
+TIRO_MODEL = "claude-opus-5-6"  # (A12)
 
 
 class ConfigError(Exception):
@@ -25,6 +26,9 @@ class Settings:
     password_hash: str = field(repr=False)
     backup_dir: Path
     home_url: str | None = None  # the second address, without HTTPS, in the home network
+    tiro_model: str = TIRO_MODEL
+    # The token itself is not needed here: the program of the Agent SDK reads it.
+    has_claude_token: bool = False
 
 
 def _origin(name: str, url: str) -> tuple[str, str, str]:
@@ -84,4 +88,6 @@ def load_settings(environment: Mapping[str, str]) -> Settings:
         password_hash=values["CLIO_PASSWORD_HASH"],
         backup_dir=Path(backup_dir) if backup_dir else Path(values["CLIO_DATA_DIR"]) / "backups",
         home_url=_home_url(home_url) if home_url else None,
+        tiro_model=environment.get("CLIO_TIRO_MODEL", "").strip() or TIRO_MODEL,
+        has_claude_token=bool(environment.get("CLAUDE_CODE_OAUTH_TOKEN", "").strip()),
     )

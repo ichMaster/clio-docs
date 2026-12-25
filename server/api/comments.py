@@ -10,6 +10,7 @@ from server.api.library import MAX_TEXT, DocumentResponse
 from server.services.agent_tokens import AgentTokens
 from server.services.comments import Comments, Place, Shown, Status
 from server.services.proposals import Proposals
+from server.services.runs import RunError
 
 MAX_COMMENT = 20_000  # characters
 
@@ -43,6 +44,7 @@ class CommentResponse(EntryResponse):
     close_reason: str | None
     closed_at: datetime | None
     status: Status
+    failure: RunError | None
     block_index: int | None
     block_text: str
     replies: list[EntryResponse]
@@ -158,6 +160,10 @@ def comments_router(comments: Comments, proposals: Proposals) -> APIRouter:
     def reopen(comment_id: int, body: Reopen) -> None:
         comments.reopen(comment_id, body.place.place() if body.place else None)
 
+    @router.post("/comments/{comment_id}/retry", status_code=204)
+    def retry(comment_id: int) -> None:
+        comments.retry(comment_id)
+
     @router.get("/proposals")
     def list_proposals(state: Literal["pending"] = "pending") -> list[WaitingProposalResponse]:
         return [WaitingProposalResponse.model_validate(item) for item in proposals.waiting()]
@@ -174,6 +180,10 @@ def comments_router(comments: Comments, proposals: Proposals) -> APIRouter:
     @router.post("/proposals/{proposal_id}/reject", status_code=204)
     def reject(proposal_id: int) -> None:
         proposals.reject(proposal_id)
+
+    @router.post("/proposals/{proposal_id}/redo", status_code=204)
+    def redo(proposal_id: int) -> None:
+        proposals.redo(proposal_id)
 
     return router
 

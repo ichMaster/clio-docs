@@ -50,7 +50,7 @@ def test_the_six_tools_and_their_parameters(agent: Agent) -> None:
     }
     assert tools == {
         "list_documents": (set(), set()),
-        "read_document": ({"document_id"}, {"document_id"}),
+        "read_document": ({"document_id", "first_block"}, {"document_id"}),
         "list_comments": ({"document_id", "state"}, {"document_id"}),
         "create_comment": (
             {"document_id", "version_id", "block_index", "text"},
@@ -86,6 +86,7 @@ def test_what_an_agent_reads(user: httpx2.Client, document: dict, agent: Agent) 
             {"number": None, "text": "[x]: https://example.com"},
             {"number": 3, "text": "The end."},
         ],
+        "next_block": None,
     }
     time = "2027-01-01T12:00:00Z"
     assert agent.call("list_comments", document_id=document["id"]) == {
@@ -105,6 +106,35 @@ def test_what_an_agent_reads(user: httpx2.Client, document: dict, agent: Agent) 
             }
         ],
     }
+
+
+def test_a_long_document_comes_in_parts(user: httpx2.Client, agent: Agent) -> None:
+    """Claude Code puts a longer answer into a file, which Tiro cannot open."""
+    long = "word " * 5_000 + "end"
+    paragraphs = [f"{number} {long}" for number in range(1, 8)]
+    # A definition stays with the block in front of it, also where a part ends.
+    texts = [*paragraphs[:3], "[x]: https://example.com", *paragraphs[3:], "x" * 150_000, "Last."]
+    body = {"name": "Long", "text": "\n\n".join(texts) + "\n"}
+    document = user.post("/api/documents", json=body).json()["id"]
+
+    parts = [agent.call("read_document", document_id=document)]
+    while parts[-1]["next_block"]:
+        first = parts[-1]["next_block"]
+        parts.append(agent.call("read_document", document_id=document, first_block=first))
+    assert [block["text"] for part in parts for block in part["blocks"]] == texts
+    assert [part["next_block"] for part in parts] == [4, 7, 8, 9, None]
+    assert parts[0]["blocks"][-1] == {"number": None, "text": "[x]: https://example.com"}
+    assert len({part["version_id"] for part in parts}) == 1
+
+    middle = agent.call("read_document", document_id=document, first_block=6)
+    assert [block["number"] for block in middle["blocks"]] == [6, 7]
+    with pytest.raises(ToolFailed, match=r"no block 10. This version has the blocks 1 to 9."):
+        agent.call("read_document", document_id=document, first_block=10)
+
+    limits = {
+        tool.name: tool.meta["anthropic/maxResultSizeChars"] for tool in agent.tools() if tool.meta
+    }
+    assert limits == {"read_document": 500_000, "list_comments": 500_000}
 
 
 def test_an_agent_reads_what_was_typed_last(

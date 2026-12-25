@@ -29,7 +29,7 @@ def test_a_comment_makes_a_version_of_the_draft(services: Services, document: in
     ]
     item = services.item(document, comment)
     assert (item.text, item.block_index, item.block_text) == ("Why?", 4, "More.")
-    assert (item.state, item.status, item.author_type) == ("open", "open", "user")
+    assert (item.state, item.status, item.author_type) == ("open", "waiting", "user")
 
 
 def test_a_comment_needs_the_text_that_the_user_sees(services: Services, document: int) -> None:
@@ -75,7 +75,7 @@ def test_a_thread(services: Services, document: int, clock: FakeClock) -> None:
     clock.advance(minutes=1)
     services.comments.reply(comment, "Yes.")
     item = services.item(document, comment)
-    assert item.status == "open"
+    assert item.status == "waiting"
     assert [(reply.author_type, reply.author_name, reply.text) for reply in item.replies] == [
         ("agent", "Agent", "Do you mean the first?"),
         ("user", None, "Yes."),
@@ -118,7 +118,7 @@ def test_the_status_follows_the_proposals(
     assert services.item(document, comment).status == "rejected"
     clock.advance(minutes=1)
     services.comments.reply(comment, "Keep the first word.")
-    assert services.item(document, comment).status == "open"
+    assert services.item(document, comment).status == "waiting"
 
 
 def test_closing_rejects_the_proposals(services: Services, document: int) -> None:

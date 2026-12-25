@@ -18,6 +18,7 @@ const ERRORS: Record<string, string> = {
   block_deleted: 'The block of this comment was deleted. Choose another one.',
   proposal_out_of_date: 'This proposal is out of date. It cannot be accepted any more.',
   proposal_decided: 'This proposal was already accepted or rejected.',
+  proposal_without_comment: 'This proposal has no comment, so Tiro cannot make a new one for it.',
   name_taken: 'There is already a token with this name. Choose another name.',
 };
 
@@ -80,10 +81,18 @@ const CLOSED: Record<string, string> = {
 };
 
 /** The status of a comment (UX.md §States). */
-export function statusText({ status, close_reason, replies }: Comment): string {
+export function statusText({ status, failure, close_reason, replies }: Comment): string {
   switch (status) {
     case 'open':
       return 'Open';
+    case 'waiting':
+      return 'Waiting for Tiro';
+    case 'working':
+      return 'Tiro is working';
+    case 'failed':
+      return failure === 'not_connected'
+        ? 'Tiro is not connected to Claude'
+        : 'Tiro could not answer';
     case 'ready':
       return 'Proposal ready';
     case 'out_of_date':
@@ -95,6 +104,20 @@ export function statusText({ status, close_reason, replies }: Comment): string {
     case 'closed':
       return `Closed: ${CLOSED[close_reason ?? ''] ?? close_reason}`;
   }
+}
+
+const FAILURES: Record<string, string> = {
+  not_connected: 'Settings shows how to connect Tiro. Then try again.',
+  usage_limit: 'The usage limit of your Claude subscription is reached. Try again later.',
+  too_long: 'Tiro was stopped after 5 minutes without an answer.',
+  too_many_turns: 'Tiro was stopped after 20 steps without an answer.',
+  no_answer: 'Tiro ended without an answer.',
+  interrupted: 'Clio Docs stopped several times while Tiro was working.',
+};
+
+/** Why Tiro could not answer a comment. */
+export function failureText(failure: string): string {
+  return FAILURES[failure] ?? 'Claude does not answer now. Try again in a few minutes.';
 }
 
 const REJECTED: Record<string, string> = {

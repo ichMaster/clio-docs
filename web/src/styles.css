@@ -578,6 +578,29 @@ dialog .field input {
   display: none;
 }
 
+.setting-body .state {
+  font-weight: 500;
+}
+
+.setting-body:not([data-state='connected']) .state {
+  color: var(--delete);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 22px;
+}
+
+.steps code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--table-head);
+  overflow-wrap: anywhere;
+}
+
 .new-token {
   width: 100%;
   display: grid;
@@ -920,7 +943,7 @@ article.document {
   font-weight: 500;
 }
 
-.card[data-status='out_of_date'] .state {
+.card:is([data-status='out_of_date'], [data-status='failed']) .state {
   color: var(--delete);
   font-weight: 500;
 }
@@ -956,6 +979,7 @@ article.document {
 }
 
 .card .buttons {
+  flex-wrap: wrap;
   justify-content: flex-start;
 }
 
@@ -1138,7 +1162,7 @@ button.link {
   display: none;
 }
 
-.decision-bar .message {
+.decision-bar :is(.message, .redo) {
   grid-column: 1 / -1;
 }
 

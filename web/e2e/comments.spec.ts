@@ -1,7 +1,22 @@
 import type { Page } from '@playwright/test';
 
 import type { CommentList, DocumentText, Review } from '../src/api';
-import { Agent, ask, editor, leave, open, read, reasons, status, type } from './document';
+import {
+  Agent,
+  ask,
+  card,
+  comment,
+  editor,
+  isPhone,
+  leave,
+  number,
+  open,
+  read,
+  reasons,
+  review,
+  status,
+  type,
+} from './document';
 import { expect, signIn, test } from './server';
 
 const TEXT = `# Plan
@@ -22,31 +37,6 @@ The second one is about something else.
 The end.
 `;
 
-const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) <= 720;
-
-const number = (page: Page, block: number) =>
-  page.getByRole('button', { name: `Comment on block ${block}`, exact: true });
-const card = (page: Page, block: number) =>
-  page.getByRole('region', { name: `Comment on block ${block}`, exact: true });
-
-/** Write a comment as the user does. */
-async function comment(page: Page, block: number, text: string): Promise<number> {
-  await number(page, block).click();
-  await page.getByLabel(`Comment on block ${block}`, { exact: true }).last().fill(text);
-  const [answer] = await Promise.all([
-    page.waitForResponse((response) => response.request().method() === 'POST'),
-    page.getByRole('button', { name: 'Send', exact: true }).click(),
-  ]);
-  await expect(card(page, block)).toContainText(text);
-  return ((await answer.json()) as { id: number }).id;
-}
-
-/** Open a proposal from its card; on a phone it has a page of its own. */
-async function review(page: Page, agent = ''): Promise<void> {
-  await page.getByRole('button', { name: `Review: the proposal of ${agent}` }).click();
-  await expect(page.getByRole('button', { name: 'Accept' })).toBeVisible();
-}
-
 const change = (page: Page) => page.locator('.change');
 
 test('UC-4 a comment appears beside its block and moves with it while the user types', async ({
@@ -54,8 +44,8 @@ test('UC-4 a comment appears beside its block and moves with it while the user t
 }) => {
   const id = await open(page, TEXT);
   await comment(page, 3, 'Shorter, please.');
-  await expect(card(page, 3)).toContainText('Open');
-  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeHidden();
+  await expect(card(page, 3)).toContainText('Tiro is working');
+  await expect(page.getByRole('button', { name: 'Send to Tiro' })).toBeHidden();
 
   // A new block above: the number changes at once, long before the text is saved.
   await type(page, 'The first paragraph has some words in it.', '\nSomething new.');
@@ -444,18 +434,18 @@ test('UC-4 a comment that could not be sent is not lost', async ({ page }) => {
   const field = page.getByPlaceholder('Write what to change');
   await field.fill('A long thought.');
   await page.route('**/comments', (route) => route.abort());
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Send to Tiro' }).click();
   await expect(page.getByText(/^Not sent\./)).toBeVisible();
   await expect(field).toHaveValue('A long thought.');
   await page.unroute('**/comments');
 
   // The session ends, and the user signs in again.
   await ask(page, 'POST', '/api/logout-all');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Send to Tiro' }).click();
   await signIn(page);
   await number(page, 2).click();
   await expect(field).toHaveValue('A long thought.');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Send to Tiro' }).click();
   await expect(card(page, 2)).toContainText('A long thought.');
   await number(page, 3).click();
   await expect(field).toHaveValue('');
@@ -472,15 +462,15 @@ test('UC-4 what is typed while a comment is being sent is not lost', async ({ pa
     if (route.request().method() === 'POST') await isTyped;
     await route.continue();
   });
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Send to Tiro' }).click();
   await field.press('End');
   await field.pressSequentially(' And one more thought.');
   answer();
   await expect(card(page, 2)).toContainText('Shorter, please.');
   await expect(field).toHaveValue('And one more thought.');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Send to Tiro' }).click();
   await expect(card(page, 2)).toHaveCount(2);
-  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Send to Tiro' })).toBeHidden();
 });
 
 test('UC-3 a change from another device appears without moving the cursor', async ({ page }) => {
@@ -544,7 +534,7 @@ test('UC-4 a comment goes to the block that was chosen, whatever changes meanwhi
   await ask(page, 'PUT', `/api/documents/${id}/draft`, { text: other, draft_revision });
   await expect(editor(page)).toContainText('The very end.');
   await expect(page.getByText('Comment on block 3', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Send to Tiro' }).click();
   await expect(card(page, 3)).toContainText('Shorter, please.');
   const { comments } = await ask<CommentList>(page, 'GET', `/api/documents/${id}/comments`);
   expect(comments[0]).toMatchObject({ block_index: 3, block_text: second });
@@ -560,10 +550,10 @@ test('UC-4 a comment goes to the block that was chosen, whatever changes meanwhi
   await expect(
     page.getByText('The block was deleted. Press the number of another one.'),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Send to Tiro' }).click();
   await number(page, 1).click();
   await expect(field).toHaveValue('And this?');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('button', { name: 'Send to Tiro' }).click();
   await expect(card(page, 1)).toContainText('And this?');
 });
 

@@ -88,7 +88,7 @@ export class Comments {
     /** Show the text of an accepted proposal. */
     private readonly take: (document: DocumentText) => void,
   ) {
-    const send = h('button', { type: 'submit', class: 'primary' }, 'Send');
+    const send = h('button', { type: 'submit', class: 'primary' }, 'Send to Tiro');
     this.field = new TextField(
       `document ${id}`,
       { id: 'new-comment', placeholder: 'Write what to change' },
@@ -461,6 +461,10 @@ export class Comments {
       await api.reply(comment.id, text);
       void this.load();
     },
+    retry: async (comment) => {
+      await api.retry(comment.id);
+      await this.load();
+    },
     close: async (comment) => {
       await api.closeComment(comment.id);
       this.closedHere.add(comment.id);
@@ -485,6 +489,11 @@ export class Comments {
     accept: () => this.accept(),
     reject: async (id) => {
       await api.reject(id);
+      if (this.reviewed?.review.id === id) this.hide();
+      await this.load();
+    },
+    redo: async (id) => {
+      await api.redo(id);
       if (this.reviewed?.review.id === id) this.hide();
       await this.load();
     },

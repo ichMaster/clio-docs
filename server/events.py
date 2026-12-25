@@ -5,14 +5,16 @@ change, and sent when that transaction is committed.
 """
 
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from typing import Literal
 
 from sqlalchemy.orm import Session
 
-EventName = Literal["tree.changed", "document.changed", "comment.changed", "proposal.changed"]
+EventName = Literal[
+    "tree.changed", "document.changed", "comment.changed", "proposal.changed", "agent.status"
+]
 
 # A browser that takes nothing for so long starts again: it reads everything after a reconnect.
 LONGEST_QUEUE = 1_000
@@ -21,7 +23,7 @@ LONGEST_QUEUE = 1_000
 @dataclass(frozen=True)
 class Event:
     name: EventName
-    data: dict[str, int] = field(default_factory=dict)
+    data: dict[str, int | str] = field(default_factory=dict)
 
 
 def announce(session: Session, name: EventName, **data: int) -> None:
@@ -56,7 +58,12 @@ class Subscription:
 class Events:
     def __init__(self) -> None:
         self._subscriptions: set[Subscription] = set()
+        self._listeners: list[Callable[[], None]] = []
         self._is_closed = False
+
+    def listen(self, listener: Callable[[], None]) -> None:
+        """Call this after every change, from the thread that has made it."""
+        self._listeners.append(listener)
 
     @contextmanager
     def subscribe(self) -> Iterator[Subscription]:
@@ -73,6 +80,9 @@ class Events:
         for subscription in list(self._subscriptions):
             for event in events:
                 subscription.put(event)
+        if events:
+            for listener in self._listeners:
+                listener()
 
     def close(self) -> None:
         """End all streams. A service that is stopping would otherwise wait for them."""

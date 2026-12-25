@@ -58,11 +58,25 @@ Tiro uses the user's own Claude subscription. The user authorizes it by hand:
 2. Put the printed token into `CLAUDE_CODE_OAUTH_TOKEN` in the container's environment.
 3. Restart the container.
 
-Things to know:
+[DEPLOY.md](../../docs/DEPLOY.md#connect-tiro-to-claude) has the commands. Things to know:
 
 - The token is valid for one year and needs a paid Claude plan (Pro, Max, Ultra, Team or Enterprise).
-- `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` must not be set in the container. They take precedence over the subscription token.
+- `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` must not be set in the container. They take precedence over the subscription token. The server also empties both for the `claude` program.
 - The web interface must not offer a Claude sign-in. Anthropic does not allow third-party developers to offer claude.ai login or its rate limits in their products without prior approval ([Agent SDK overview](https://code.claude.com/docs/en/agent-sdk/overview)). The prototype is for its author's own use. Before anyone else uses Clio Docs, switch to an API key or check the current terms.
+
+### Why Tiro could not answer
+
+A comment carries the reason of the last failed run in `failure`. The interface has a text for each code:
+
+| Code | Reason |
+| --- | --- |
+| `not_connected` | Claude does not accept the authorization, or there is none |
+| `usage_limit` | The usage limit of the subscription is reached |
+| `too_long` | The run exceeded the time limit |
+| `too_many_turns` | The run exceeded the turn limit |
+| `no_answer` | The run ended without a proposal or a reply |
+| `interrupted` | The service was stopped three times during this run |
+| `unavailable` | Everything else, for example no network or an error of Claude |
 
 ## Web pages
 
@@ -93,7 +107,7 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 | `POST /api/logout-all` | End all sessions, including this one |
 | `GET /api/sessions` | Signed-in devices, the last used first: `id`, `device_name`, `created_at`, `last_used_at`, `current` for the caller's own |
 | `DELETE /api/sessions/{id}` | End one session |
-| `GET /api/session` | `valid`, and from v0.4 whether Tiro is connected to Claude |
+| `GET /api/session` | `valid`, and in `tiro` whether Claude answers Tiro: `connected`, `not_connected` or `usage_limit`, as the last run has shown |
 
 ### Library
 
@@ -128,17 +142,17 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 
 | Method and address | Purpose |
 | --- | --- |
-| `GET /api/documents/{id}/comments` | Comments in the order of the text, with status, replies and proposals; `?state=open` (default), `closed` or `all`. `block_index` belongs to the text of the returned `draft_revision` and is `null` if the block was deleted |
+| `GET /api/documents/{id}/comments` | Comments in the order of the text, with status, replies and proposals; `?state=open` (default), `closed` or `all`. `status` is one of the [states](UX.md#states): `open`, `waiting`, `working`, `ready`, `out_of_date`, `replied`, `failed`, `rejected` or `closed`; `failure` is the [reason](#why-tiro-could-not-answer) of a failed run or `null`. `block_index` belongs to the text of the returned `draft_revision` and is `null` if the block was deleted |
 | `POST /api/documents/{id}/comments` | Create a comment: `draft_revision`, `block_index`, `block_text`, `text`. Queues Tiro. `409` with `document_changed` if the revision is out of date, because the number could then mean another block; `422` with `no_such_block` if the document has no block with this text |
 | `POST /api/comments/{id}/replies` | Reply: `text`. Queues Tiro. `409` with `comment_closed` |
 | `POST /api/comments/{id}/close` | Close; rejects its pending proposals |
 | `POST /api/comments/{id}/reopen` | Reopen a closed comment. `409` with `block_deleted` if its block no longer exists; then a `place` with `draft_revision`, `block_index` and `block_text` is needed. Does not queue Tiro |
-| `POST /api/comments/{id}/retry` | Queue Tiro again after a failure |
+| `POST /api/comments/{id}/retry` | Queue Tiro again after a failure; without one it does nothing. `409` with `comment_closed` |
 | `GET /api/proposals` | The pending proposals of all documents outside the trash, the oldest first |
 | `GET /api/proposals/{id}` | The `current` text, the `merged` one, `conflicts` with the `current` and the `proposed` part of each and the number of the `block` in the current text after which it is shown (0 for the beginning), and `draft_revision`. Without a merged text the proposal is out of date or already decided |
 | `POST /api/proposals/{id}/accept` | Accept: `draft_revision` as the user saw it. Returns the document with its new text. `409` with `document_changed`, `proposal_out_of_date` or `proposal_decided`, and the current `proposal` |
 | `POST /api/proposals/{id}/reject` | Reject. `409` with `proposal_decided` if it was accepted |
-| `POST /api/proposals/{id}/redo` | Reject an out-of-date proposal and ask Tiro for a new one, in the comment or in the chat it came from. `409` for a proposal of an external agent without a comment, because the server cannot start that agent |
+| `POST /api/proposals/{id}/redo` | Reject an out-of-date proposal and ask Tiro for a new one, in the comment or, from v0.5, in the chat it came from. `409` with the current `proposal`: `proposal_without_comment` for one of an external agent without a comment, because the server cannot start that agent; `document_changed` if the proposal can be accepted now; `proposal_decided` |
 
 ### Chat, tokens and events
 
@@ -162,7 +176,7 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 | `proposal.changed` | A proposal is created, accepted or rejected; carries `document_id` and `proposal_id` |
 | `chat.delta` | Tiro writes the next part of a chat answer |
 | `chat.message` | A chat message is complete |
-| `agent.status` | Tiro loses or regains the connection to Claude |
+| `agent.status` | A run shows that Tiro has lost or regained the connection to Claude; carries `state`, as `tiro` in `GET /api/session` |
 
 ### Errors
 
@@ -184,7 +198,7 @@ The address is `{CLIO_PUBLIC_URL}/mcp`, with the Streamable HTTP transport.
 | Tool | Parameters | Result |
 | --- | --- | --- |
 | `list_documents` | – | Folders and documents with their IDs, without the trash |
-| `read_document` | `document_id` | `version_id` and the text as numbered blocks. Saves the draft as a version first, so the text is current (A1) |
+| `read_document` | `document_id`, `first_block` (1 by default) | `version_id` and the text as numbered blocks. Saves the draft as a version first, so the text is current (A1). A document of more than about 100,000 characters comes in parts: `next_block` is the `first_block` of the next one, or `null` at the end |
 | `list_comments` | `document_id`, `state` (`open` by default, `closed` or `all`) | `version_id` and the comments with the block numbers of that version, replies and proposals. Saves the draft first, like `read_document` |
 | `create_comment` | `document_id`, `version_id`, `block_index`, `text` | The new comment's ID |
 | `reply_to_comment` | `comment_id`, `text` | The new reply's ID |
@@ -221,6 +235,13 @@ A missing or revoked token gets `401` for the whole request. All other cases are
 | `create_proposal`: the text for a block is empty | Use `delete` to remove a block |
 | `create_proposal`: a neighbouring block would become a part of the new text, for example after an unclosed code fence | Write a text that stands alone, or replace the other block too |
 | `create_proposal`: without a deleted block, the blocks before and after it would become one, such as two lists | Put the text of both into a replacement of one, and delete the other too |
+
+A run of Tiro gets two more:
+
+| Case | What the message tells Tiro |
+| --- | --- |
+| The run was stopped, or its comment was closed | Nothing was saved; stop now |
+| `reply_to_comment` or `create_proposal` for another comment | The one comment that it was asked to answer |
 
 A proposal made from an older version of the same document is not an error; it is merged as described in [ARCHITECTURE.md](../ARCHITECTURE.md#accepting-a-proposal) (A3).
 

@@ -28,6 +28,14 @@ class TokenItem:
     last_used_at: datetime | None
 
 
+@dataclass(frozen=True)
+class Caller:
+    """Who calls a tool of the MCP server."""
+
+    name: str
+    run_id: int | None = None  # of Tiro
+
+
 class NameTaken(Exception):
     """Another agent has this name. Two agents with one name could not be told apart."""
 

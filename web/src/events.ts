@@ -1,3 +1,5 @@
+import type { Connection } from './api';
+
 /** Something that changed on the server (ACCESS.md §Events). It never carries a text. */
 export type Change =
   /** The connection has begun: what changed before it is not known. */
@@ -5,7 +7,8 @@ export type Change =
   | { name: 'tree.changed' }
   | { name: 'document.changed'; document_id: number; draft_revision: number }
   | { name: 'comment.changed'; document_id: number; comment_id: number }
-  | { name: 'proposal.changed'; document_id: number; proposal_id: number };
+  | { name: 'proposal.changed'; document_id: number; proposal_id: number }
+  | { name: 'agent.status'; state: Connection };
 
 const NAMES: Change['name'][] = [
   'ready',
@@ -13,6 +16,7 @@ const NAMES: Change['name'][] = [
   'document.changed',
   'comment.changed',
   'proposal.changed',
+  'agent.status',
 ];
 const PAUSE = 5_000; // before the next attempt after the server refused the connection
 

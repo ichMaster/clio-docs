@@ -99,7 +99,7 @@ def test_the_list_of_devices(browser: Browser, clock: FakeClock) -> None:
     clock.advance(minutes=10)
     computer = browser(user_agent="Macintosh Safari/605.1")
     computer.post("/api/login", json={"password": PASSWORD})
-    assert computer.get("/api/session").json() == {"valid": True}
+    assert computer.get("/api/session").json()["valid"] is True
     assert computer.get("/api/sessions").json() == [
         {
             "id": 2,

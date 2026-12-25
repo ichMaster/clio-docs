@@ -101,7 +101,18 @@ export interface CommentProposal {
 
 export interface Comment extends Entry {
   state: 'open' | 'closed';
-  status: 'open' | 'ready' | 'out_of_date' | 'replied' | 'rejected' | 'closed';
+  status:
+    | 'open'
+    | 'waiting'
+    | 'working'
+    | 'ready'
+    | 'out_of_date'
+    | 'replied'
+    | 'failed'
+    | 'rejected'
+    | 'closed';
+  /** Why Tiro could not answer, when its last attempt failed. */
+  failure: string | null;
   close_reason: string | null;
   /** The number of the block in the text of the list; empty when the block was deleted. */
   block_index: number | null;
@@ -153,6 +164,9 @@ export interface Review extends Omit<WaitingProposal, 'is_out_of_date'> {
   merged: string | null;
   conflicts: Conflict[];
 }
+
+/** Whether Claude answers Tiro, as far as its last attempt shows. */
+export type Connection = 'connected' | 'not_connected' | 'usage_limit';
 
 /** A valid token of an external agent, without the token itself. */
 export interface AgentToken {
@@ -215,6 +229,7 @@ const PATHS = { folder: '/api/folders', document: '/api/documents' };
 export const api = {
   signIn: (password: string) => request('POST', '/api/login', { password }),
   signOutEverywhere: () => request('POST', '/api/logout-all'),
+  session: () => request('GET', '/api/session') as Promise<{ tiro: Connection }>,
   devices: () => request('GET', '/api/sessions') as Promise<Device[]>,
   signOutDevice: (id: number) => request('DELETE', `/api/sessions/${id}`),
 
@@ -244,6 +259,8 @@ export const api = {
     request('POST', `/api/documents/${document}/comments`, { ...place, text }),
   reply: (comment: number, text: string) =>
     request('POST', `/api/comments/${comment}/replies`, { text }),
+  /** Ask Tiro again after it could not answer. */
+  retry: (id: number) => request('POST', `/api/comments/${id}/retry`),
   closeComment: (id: number) => request('POST', `/api/comments/${id}/close`),
   reopenComment: (id: number, place?: BlockPlace) =>
     request('POST', `/api/comments/${id}/reopen`, { place }),
@@ -255,6 +272,8 @@ export const api = {
       draft_revision: revision,
     }) as Promise<DocumentText>,
   reject: (id: number) => request('POST', `/api/proposals/${id}/reject`),
+  /** Ask Tiro for a proposal in place of one that is out of date. */
+  redo: (id: number) => request('POST', `/api/proposals/${id}/redo`),
 
   tokens: () => request('GET', '/api/agent-tokens') as Promise<AgentToken[]>,
   createToken: (name: string) =>

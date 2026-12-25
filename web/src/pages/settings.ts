@@ -3,9 +3,12 @@ import type { App, Page } from '../app';
 import { formatDateTime } from '../dates';
 import { h } from '../dom';
 import { errorText } from '../texts';
+import { tiroConnection } from './tiro';
 import { agentTokens } from './tokens';
 
-export function settingsPage(app: App): Page {
+export async function settingsPage(app: App): Promise<Page> {
+  // Read first: if it came later, the buttons below would move under the user's finger.
+  const tiro = tiroConnection((await api.session()).tiro);
   const devices = h('tbody');
   const table = h(
     'table',
@@ -92,6 +95,7 @@ export function settingsPage(app: App): Page {
     'div',
     { class: 'page' },
     h('h1', { tabindex: '-1' }, 'Settings'),
+    tiro.element,
     agentTokens(app),
     h(
       'section',
@@ -143,5 +147,5 @@ export function settingsPage(app: App): Page {
       ),
     ),
   );
-  return { title: 'Settings', element };
+  return { title: 'Settings', element, changed: tiro.changed };
 }

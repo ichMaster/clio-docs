@@ -16,6 +16,7 @@ from server.models import Comment, Document, Proposal, Version
 from server.services.anchors import block_texts, move_anchors
 from server.services.errors import NotFound
 from server.services.library import find_document
+from server.services.runs import cancel_runs
 
 # Why a version was created. The interface has a text for each.
 Reason = Literal[
@@ -129,6 +130,7 @@ def close_comment(session: Session, now: datetime, comment: Comment, reason: Clo
     comment.state = "closed"
     comment.close_reason = reason
     comment.closed_at = now
+    cancel_runs(session, now, comment)
     waiting = select(Proposal).where(Proposal.comment_id == comment.id, Proposal.state == "pending")
     for proposal in session.scalars(waiting):
         is_accepted = reason == "accepted"
