@@ -14,7 +14,7 @@ async function ask<Answer>(page: Page, method: string, address: string, body?: o
     async ([method, address, body]) => {
       const headers = { 'Content-Type': 'application/json' };
       const response = await fetch(address, { method, headers, body });
-      return (await response.json()) as unknown;
+      return response.status === 204 ? undefined : ((await response.json()) as unknown);
     },
     [method, address, JSON.stringify(body)] as const,
   ) as Promise<Answer>;
@@ -162,6 +162,10 @@ test('D0.2.5 after a change on another device the user chooses the text', async 
 
   await change('other\n');
   await type(page, 'rest mine', ' too');
+  await expect(page.getByRole('button', { name: 'Keep the other text' })).toBeVisible();
+  await leave(page);
+  const notice = page.getByText('Not saved yet: Concept');
+  await notice.getByRole('link').click();
   await page.getByRole('button', { name: 'Keep the other text' }).click();
   await expect(editor(page)).toHaveText('other');
   await expect(status(page)).toHaveText('Saved');

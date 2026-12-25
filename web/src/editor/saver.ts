@@ -113,7 +113,7 @@ export class Saver {
   /** The user goes to another page. */
   leave(): void {
     this.close();
-    if (this.state.kind === 'conflict') return;
+    if (this.state.kind === 'conflict') return this.changed(this); // it waits for a decision
     if (this.needsVersion || this.kept !== this.draft.text) void this.save('left');
     else this.stopWaiting();
   }
