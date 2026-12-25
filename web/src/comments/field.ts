@@ -33,8 +33,12 @@ export class TextField {
     return this.element.value.trim();
   }
 
-  clear(): void {
-    this.element.value = '';
-    unsent.delete(this.name);
+  /** This text was sent. What was typed after it in the meantime stays. */
+  sent(text: string): void {
+    const { value } = this.element;
+    const rest = value.trimStart().startsWith(text) ? value.trimStart().slice(text.length) : value;
+    this.element.value = rest.trimStart();
+    if (this.element.value === '') unsent.delete(this.name);
+    else unsent.set(this.name, this.element.value);
   }
 }

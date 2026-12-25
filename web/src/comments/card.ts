@@ -97,6 +97,7 @@ export class Card {
       return [
         ...(number === undefined ? [h('blockquote', {}, comment.block_text)] : []),
         entry(comment, true),
+        ...entries.flatMap(({ show }) => show()),
         h(
           'div',
           { class: 'buttons' },
@@ -146,7 +147,7 @@ export class Card {
       if (field.text === '' || !this.comment) return field.element.focus();
       const text = field.text;
       await this.actions.reply(this.comment, text);
-      if (field.text === text) field.clear();
+      field.sent(text);
     };
     const send = h('button', { type: 'submit' }, 'Reply');
     const field = new TextField(

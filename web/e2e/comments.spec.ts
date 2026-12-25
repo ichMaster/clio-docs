@@ -303,7 +303,7 @@ test('D0.3.5 a text that has changed since is not accepted before the user sees 
   expect((await read(page, id)).text).toBe(text);
 
   await page.getByRole('button', { name: 'Accept' }).click();
-  await expect(page.getByText(/^(Accepted\.|Closed: accepted)$/)).toBeVisible();
+  await expect(page.getByText(/^(Accepted\.|Closed: accepted)$/).first()).toBeVisible();
   const accepted = text.replace(
     'The first paragraph has some words in it.',
     'The first paragraph.',
@@ -404,23 +404,37 @@ test('UC-6 a closed comment whose block was deleted is reopened on another one',
   page,
 }) => {
   const id = await open(page, TEXT);
-  await comment(page, 3, 'Shorter, please.');
+  const agent = await Agent.connect(page, 'Claude Code');
+  const comment_id = await comment(page, 3, 'Shorter, please.');
+  await agent.call('reply_to_comment', { comment_id, text: 'Which word can go?' });
+  await expect(card(page, 3)).toContainText('Which word can go?');
   const text = TEXT.replace('The second one is about something else.\n\n', '');
   const { draft_revision } = await read(page, id);
   const draft = { text, draft_revision };
   await ask(page, 'POST', `/api/documents/${id}/versions`, { reason: 'saved', draft });
-  await expect(card(page, 3)).toHaveCount(0);
   await expect(editor(page)).not.toContainText('The second one');
+
+  // The user sees at once what became of the comment, at the place where it was.
+  const closed = page.getByRole('region', { name: 'Comment on deleted block' });
+  await expect(closed).toContainText('Closed: its block was deleted');
+  const [place, list] = [
+    await closed.boundingBox(),
+    await editor(page).locator('ul').boundingBox(),
+  ];
+  if (!isPhone(page)) expect(Math.abs((place?.y ?? 0) - (list?.y ?? 0))).toBeLessThan(2);
+  await page.reload();
+  await expect(editor(page)).toBeVisible();
+  await expect(closed).toHaveCount(0);
 
   await page.locator('.document .menu summary').click();
   await page.getByRole('button', { name: 'Show closed comments' }).click();
-  const closed = page.getByRole('region', { name: 'Comment on deleted block' });
   await expect(closed).toContainText('Closed: its block was deleted');
   await expect(closed).toContainText('The second one is about something else.');
+  await expect(closed).toContainText('Claude Code: Which word can go?');
   await closed.getByRole('button', { name: 'Reopen' }).click();
   await expect(page.getByText('Press the number of the block for this comment')).toBeVisible();
   await number(page, 2).click();
-  await expect(card(page, 2)).toContainText('Open');
+  await expect(card(page, 2)).toContainText('Claude Code replied');
   await expect(card(page, 2)).toContainText('Shorter, please.');
 });
 
@@ -445,6 +459,28 @@ test('UC-4 a comment that could not be sent is not lost', async ({ page }) => {
   await expect(card(page, 2)).toContainText('A long thought.');
   await number(page, 3).click();
   await expect(field).toHaveValue('');
+});
+
+test('UC-4 what is typed while a comment is being sent is not lost', async ({ page }) => {
+  await open(page, TEXT);
+  await number(page, 2).click();
+  const field = page.getByPlaceholder('Write what to change');
+  await field.fill('Shorter, please.');
+  let answer = () => {};
+  const isTyped = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/comments', async (route) => {
+    if (route.request().method() === 'POST') await isTyped;
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await field.press('End');
+  await field.pressSequentially(' And one more thought.');
+  answer();
+  await expect(card(page, 2)).toContainText('Shorter, please.');
+  await expect(field).toHaveValue('And one more thought.');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(card(page, 2)).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeHidden();
 });
 
 test('UC-3 a change from another device appears without moving the cursor', async ({ page }) => {

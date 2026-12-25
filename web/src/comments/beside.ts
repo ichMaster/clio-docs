@@ -60,10 +60,15 @@ export class Comments {
   private readonly field: TextField;
   private readonly observer = new ResizeObserver(() => this.layOut());
   private readonly known = new Map<string, Card>();
-  /** Comments that were closed here. They stay until the page is left, so that they can be reopened. */
+  /**
+   * Comments that were closed while the page is open. They stay until it is left, so that the user
+   * sees what became of them and can reopen them.
+   */
   private readonly closedHere = new Set<number>();
   private editor: OpenEditor | undefined;
   private list: CommentList = { draft_revision: 0, comments: [] };
+  /** The block beside which each card stood last. */
+  private readonly stood = new Map<string, number>();
   /** Proposals that do not answer a comment. */
   private loose: Review[] = [];
   private items: Item[] = [];
@@ -169,12 +174,8 @@ export class Comments {
 
   /** Read the comments and the shown proposal again. */
   readonly load = oneAtATime(async () => {
-    const isAllNeeded = this.isClosedShown || this.closedHere.size > 0;
     try {
-      const [list, waiting] = await Promise.all([
-        api.comments(this.id, isAllNeeded ? 'all' : 'open'),
-        api.waitingProposals(),
-      ]);
+      const [list, waiting] = await Promise.all([this.comments(), api.waitingProposals()]);
       const loose = waiting.filter(
         ({ document_id, comment_id }) => document_id === this.id && comment_id === null,
       );
@@ -191,6 +192,15 @@ export class Comments {
     }
     this.show();
   });
+
+  private async comments(): Promise<CommentList> {
+    const isAllNeeded = this.isClosedShown || this.closedHere.size > 0;
+    const list = await api.comments(this.id, isAllNeeded ? 'all' : 'open');
+    const open = openIn(list);
+    const closed = openIn(this.list).filter((id) => !open.includes(id));
+    for (const id of closed) this.closedHere.add(id);
+    return closed.length === 0 || isAllNeeded ? list : api.comments(this.id, 'all');
+  }
 
   /** Show the changes of a proposal in the text, or on a page of its own on a phone. */
   async review(id: number): Promise<void> {
@@ -266,10 +276,13 @@ export class Comments {
     if (!editor) return;
     const here = editor.anchors();
     const numbers = new Map<string, number>();
+    const last = editor.blocks().length;
     for (const { name, number, revision } of this.items) {
       const isCurrent = revision === saver.revision && !saver.isPending;
       const place = isCurrent ? number : (here.get(name) ?? number);
-      if (place !== null) numbers.set(name, place);
+      if (place !== null) this.stood.set(name, place);
+      const beside = place ?? this.stood.get(name);
+      if (beside !== undefined) numbers.set(name, Math.min(beside, last));
     }
     const chosen = here.get(NEW);
     if (chosen !== undefined) numbers.set(NEW, chosen);
@@ -282,7 +295,8 @@ export class Comments {
       isSettled: this.reviewed.isSettled,
     };
     this.items.forEach(({ name, card, comment, proposal }, i) => {
-      const number = numbers.get(name);
+      const isDeleted = comment?.block_index === null;
+      const number = isDeleted ? undefined : numbers.get(name);
       card.show({ ...(comment && { comment }), ...(proposal && { proposal }), number, reviewed });
       // Moving an element takes the focus away, so only what is in the wrong place is moved.
       const there = this.cards.children[i];
@@ -437,8 +451,8 @@ export class Comments {
       if (code === 'document_changed') await this.check();
       return;
     }
-    this.field.clear();
-    this.cancel();
+    this.field.sent(text);
+    if (this.field.text === '') this.cancel();
     await this.load();
   }
 
@@ -601,6 +615,9 @@ export class Comments {
 
   private readonly onResize = () => this.layOut();
 }
+
+const openIn = ({ comments }: CommentList) =>
+  comments.filter(({ state }) => state === 'open').map(({ id }) => id);
 
 function proposalsOf({ comment, proposal }: Item): number[] {
   return proposal ? [proposal.id] : (comment?.proposals.map(({ id }) => id) ?? []);
