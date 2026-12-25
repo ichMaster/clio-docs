@@ -169,6 +169,44 @@ export interface WrittenBlock {
   origin: number | undefined;
 }
 
+const MARK = /^ {0,3}(?:([-*+])|\d{1,9}([.)]))(?=\s|$)/;
+
+/**
+ * Give an edited list other marks when it stands beside a list with the same ones. In Markdown the
+ * two would be one list. `written` is what the editor writes for the blocks: it tells a list from a
+ * line such as `* * *`.
+ */
+export function partLists<Block extends WrittenBlock & { isEdited: boolean }>(
+  blocks: Block[],
+  written: string[],
+): Block[] {
+  const result = [...blocks];
+  const markOf = (i: number) => {
+    if (!MARK.test(written[i] ?? '')) return undefined;
+    const [, bullet, delimiter] = MARK.exec(result[i]?.text ?? '') ?? [];
+    return bullet ?? delimiter;
+  };
+  blocks.forEach((_, i) => {
+    const mark = markOf(i);
+    if (mark === undefined || mark !== markOf(i - 1)) return;
+    const place = blocks[i]?.isEdited ? i : i - 1;
+    const block = result[place];
+    if (!block?.isEdited) return;
+    const beside = [markOf(place - 1), markOf(place + 1)];
+    const marks = ['.', ')'].includes(mark) ? ['.', ')'] : ['-', '*', '+'];
+    const free = marks.find((other) => !beside.includes(other));
+    if (free) result[place] = { ...block, text: withMark(block.text, free) };
+  });
+  return result;
+}
+
+/** Only the marks of the list itself: those of a list inside an item are further to the right. */
+function withMark(list: string, mark: string): string {
+  const indent = /^ */.exec(list)?.[0] ?? '';
+  const marks = new RegExp(`^${indent}(?:[-*+]|(\\d{1,9})[.)])(?=\\s|$)`, 'gm');
+  return list.replace(marks, (_, number = '') => `${indent}${number}${mark}`);
+}
+
 /** Put the blocks of a document together. Link definitions stay, whatever happens around them. */
 export function join(blocks: WrittenBlock[], gaps: string[], newline: string): string {
   const empty = newline + newline;

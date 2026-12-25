@@ -128,6 +128,46 @@ describe('D0.2.1 blocks that are added and removed leave the others alone', () =
     );
   });
 
+  describe('a paragraph beside a list becomes a list itself', () => {
+    const around = (middle: string) =>
+      '| Name   | Value |\n|--------|------:|\n| one    | 1     |\n\n' +
+      `${middle}\n\n[ref]: /x\n\n~~~\ncode\n~~~\n\n1. x\n1. y\n\n__last__\n`;
+    const toList = (text: string, kind: 'bullet_list' | 'ordered_list') => (tr: Transaction) => {
+      const { schema } = tr.doc.type;
+      const place = tr.doc.resolve(find(tr, text));
+      const item = schema.node('list_item', null, place.node(1));
+      tr.replaceWith(place.before(1), place.after(1), schema.node(kind, null, item));
+    };
+
+    test('above it', async () => {
+      const text = around('Intro __text__\n\n* one\n* two');
+      expect(await edited(text, toList('Intro', 'bullet_list'))).toBe(
+        around('- Intro __text__\n\n* one\n* two'),
+      );
+    });
+
+    test('below it', async () => {
+      const text = around('* one\n* two\n\nIntro');
+      expect(await edited(text, toList('Intro', 'bullet_list'))).toBe(
+        around('* one\n* two\n\n- Intro'),
+      );
+    });
+
+    test('above indented code, which would become a part of the item', async () => {
+      const text = around('Intro\n\n    code');
+      expect(await edited(text, toList('Intro', 'bullet_list'))).toBe(
+        around('* Intro\n\n```\ncode\n```'),
+      );
+    });
+
+    test('between two, with numbers', async () => {
+      const text = around('* one\n\nIntro\n\n1. one\n1. two');
+      expect(await edited(text, toList('Intro', 'ordered_list'))).toBe(
+        around('* one\n\n1) Intro\n\n1. one\n1. two'),
+      );
+    });
+  });
+
   test('text in an empty document', async () => {
     const typed = await edited('', (tr) => tr.insertText('new', 1));
     expect(typed).toBe('new\n');

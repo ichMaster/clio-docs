@@ -4,7 +4,7 @@ import type { Node } from '@milkdown/kit/prose/model';
 import type { Root } from 'mdast';
 
 import { blocksOf } from './blocks';
-import { carry, cut, join, origins, type Parts } from './source';
+import { carry, cut, join, origins, type Parts, partLists, type WrittenBlock } from './source';
 
 const BOM = '\ufeff';
 
@@ -38,8 +38,8 @@ export class MarkdownSource {
 
   /** The Markdown of the document as it is in the editor now. */
   text(): string {
-    const doc = this.ctx.get(editorViewCtx).state.doc;
-    const after = this.written(doc);
+    const nodes = this.nodes(this.ctx.get(editorViewCtx).state.doc);
+    const after = nodes.map((node) => this.write(node));
     if (same(this.before, after)) return this.original;
 
     const from = origins(this.before, after);
@@ -48,43 +48,54 @@ export class MarkdownSource {
         const origin = from[i];
         const [source, before] = [this.source.parts[origin ?? -1], this.before[origin ?? -1]];
         if (source === undefined || before === undefined) {
-          return { text: this.lines(written), origin: undefined };
+          return { text: this.lines(written), origin: undefined, isEdited: true };
         }
-        return { text: write(source, before, written), origin };
+        return { text: write(source, before, written), origin, isEdited: before !== written };
       });
-      return join(blocks, this.source.gaps, this.newline);
+      return partLists(blocks, after);
     };
-    const mixed = compose((source, before, written) =>
-      carry(source, before, written, this.newline),
+    const mixed = this.join(
+      compose((source, before, written) => carry(source, before, written, this.newline)),
     );
     const replaced = compose((source, before, written) =>
       before === written ? source : this.lines(written),
     );
-    for (const text of [mixed, replaced]) if (same(this.reads(text), after)) return this.bom + text;
+    for (const text of [mixed, this.join(replaced)]) {
+      if (same(this.reads(text), after)) return this.bom + text;
+    }
 
     // Not every edit can be written in Markdown exactly: a word in front of `<details>`, two lists
     // that touch. What counts then is that the blocks around the edit stay as they are.
-    const [first, last] = touched(this.before, after, from);
-    const read = this.reads(replaced);
-    const rest = after.slice(last + 1);
-    const isIntact =
-      same(read.slice(0, first), after.slice(0, first)) &&
-      same(read.slice(Math.max(first, read.length - rest.length)), rest);
-    if (isIntact) return this.bom + replaced;
+    let [start, end] = touched(this.before, after, from);
+    let blocks: WrittenBlock[] = replaced;
+    for (let more = 1; ; more *= 2) {
+      const text = this.join(blocks);
+      const read = this.reads(text);
+      const rest = after.slice(end);
+      const isIntactBefore = same(read.slice(0, start), after.slice(0, start));
+      const isIntactAfter = same(read.slice(Math.max(start, read.length - rest.length)), rest);
+      if (isIntactBefore && isIntactAfter) return this.bom + text;
 
-    // The edit reaches into the blocks after it. Milkdown knows how to part them.
-    const kept = this.source.gaps.map((gap) => gap.trim()).filter((gap) => gap !== '');
-    const whole = this.lines(this.ctx.get(serializerCtx)(doc).trimEnd());
-    return this.bom + [whole, ...kept].join(this.newline + this.newline) + this.newline;
+      // The edit reaches into the blocks beside it. Milkdown knows how to part them, so it writes
+      // them together, in the end the whole document.
+      if (!isIntactBefore) start = Math.max(0, start - more);
+      if (!isIntactAfter) end = Math.min(nodes.length, end + more);
+      const together = this.lines(this.serialize(nodes.slice(start, end)).trimEnd());
+      blocks = [
+        ...replaced.slice(0, start),
+        { text: together, origin: undefined },
+        ...replaced.slice(end),
+      ];
+    }
   }
 
   /** What the editor writes for every block. */
   written(doc: Node): string[] {
-    const blocks: string[] = [];
-    doc.forEach((node) => {
-      if (this.isBlock(node)) blocks.push(this.write(node));
-    });
-    return blocks;
+    return this.nodes(doc).map((node) => this.write(node));
+  }
+
+  private nodes(doc: Node): Node[] {
+    return doc.children.filter((node) => this.isBlock(node));
   }
 
   /** An empty paragraph exists only in the editor: it is not in the text and has no number. */
@@ -95,11 +106,19 @@ export class MarkdownSource {
   private write(node: Node): string {
     let written = this.cache.get(node);
     if (written === undefined) {
-      const doc = this.ctx.get(schemaCtx).topNodeType.create(null, node);
-      written = tidy(node, this.ctx.get(serializerCtx)(doc));
+      written = tidy(node, this.serialize([node]));
       this.cache.set(node, written);
     }
     return written;
+  }
+
+  private serialize(nodes: Node[]): string {
+    const doc = this.ctx.get(schemaCtx).topNodeType.create(null, nodes);
+    return this.ctx.get(serializerCtx)(doc);
+  }
+
+  private join(blocks: WrittenBlock[]): string {
+    return join(blocks, this.source.gaps, this.newline);
   }
 
   private reads(text: string): string[] {
@@ -118,7 +137,7 @@ function tidy(node: Node, written: string): string {
   return text.replace(/\n.*/, (line) => line.replace(/-+/g, '---'));
 }
 
-/** The first and the last block that were edited or got a new neighbour. */
+/** Where the blocks that were edited or got a new neighbour begin and end. */
 function touched(
   before: string[],
   after: string[],
@@ -131,7 +150,7 @@ function touched(
     return follows ? [i] : [i - 1, i];
   });
   if (from.at(-1) !== before.length - 1) places.push(after.length - 1);
-  return [Math.max(0, Math.min(...places)), Math.max(...places)];
+  return [Math.max(0, Math.min(...places)), Math.max(...places) + 1];
 }
 
 function same(a: string[], b: string[]): boolean {
