@@ -1,6 +1,7 @@
 import type { Node } from '@milkdown/kit/prose/model';
 import { type EditorState, Selection, type Transaction } from '@milkdown/kit/prose/state';
 
+import { follow } from './follow';
 import { origins } from './source';
 
 /** Set by `exchange`: where the blocks began that are not in the new text any more. */
@@ -67,7 +68,7 @@ export function exchange(
     tr.replaceWith(at, end(block), node);
     const offset = selection.head - block.from;
     if (offset >= 0 && offset < block.node.nodeSize) {
-      cursor = at + Math.min(offset, node.nodeSize - 1);
+      cursor = at + follow(block.node, node, offset);
     }
   });
   goTo(old.length);

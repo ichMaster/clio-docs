@@ -65,6 +65,50 @@ test.each<[string, string, [string, string][]]>([
   expect(written()).toBe(other.replace('Second two', 'Second two MINE'));
 });
 
+const ITEMS = 'Intro.\n\n- Order the paint\n- Call the electrician\n- Write to the landlord\n';
+const CELLS = '| Room | Seats |\n| --- | --- |\n| Blue | 10 |\n| Red | 20 |\n| Green | 30 |\n';
+const LINES = 'The first sentence is here. The second one is there. The third is last.\n';
+
+test.each<[string, string, string, [string, string][]]>([
+  [
+    'an item above',
+    ITEMS,
+    'electrician',
+    [['Order the paint', 'Order five litres of white paint']],
+  ],
+  ['an item above goes', ITEMS, 'electrician', [['- Order the paint\n', '']]],
+  [
+    'items on both sides',
+    ITEMS,
+    'electrician',
+    [
+      ['- Order', '- One\n- Two\n- Order'],
+      ['Write', 'Do not write'],
+    ],
+  ],
+  ['a row above', CELLS, 'Red', [['Blue | 10', 'The blue one | 100']]],
+  ['a new row above', CELLS, '20', [['| Blue', '| Black | 5 |\n| Blue']]],
+  ['an earlier sentence', LINES, 'there', [['The first sentence is here', 'It begins']]],
+  ['a word directly before', LINES, 'there', [['is there', 'was there']]],
+])('the cursor stays at its word when its block changes: %s', async (_, text, word, changes) => {
+  const { click, take, type, text: written } = await open(text);
+  click(word);
+  const other = change(text, ...changes);
+  take(other);
+  type(' MINE');
+  expect(written()).toBe(other.replace(word, `${word} MINE`));
+});
+
+test.each<[string, string, string, [string, string][], RegExp]>([
+  ['its item goes', ITEMS, 'electrician', [['- Call the electrician\n', '']], /^(Order|Write)/],
+  ['its word changes', LINES, 'second', [['The second one', 'The other one']], /^The first/],
+])('the cursor stays near its place when %s', async (_, text, word, changes, block) => {
+  const { view, click, take } = await open(text);
+  click(word);
+  take(change(text, ...changes));
+  expect(view.state.selection.$from.parent.textContent).toMatch(block);
+});
+
 test('a new empty paragraph with the cursor stays', async () => {
   const { view, take, type, text } = await open(TEXT);
   const { doc, schema, tr } = view.state;
