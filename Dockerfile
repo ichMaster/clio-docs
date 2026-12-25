@@ -23,4 +23,5 @@ VOLUME /data
 EXPOSE 8220
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8220/health', timeout=4)"]
-CMD ["python", "-m", "server", "--host", "0.0.0.0", "--port", "8220"]
+# The port must be published only on the server's 127.0.0.1, where the reverse proxy connects.
+CMD ["python", "-m", "server", "--host", "0.0.0.0", "--port", "8220", "--behind-proxy"]

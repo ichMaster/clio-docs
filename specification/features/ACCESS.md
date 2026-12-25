@@ -34,9 +34,9 @@ An agent token is not accepted on `/api/*`, and a session cookie is not accepted
 ### User session
 
 - There is one password (A7). Only its hash is stored, in `CLIO_PASSWORD_HASH`.
-- The cookie holds a random value; the database stores its hash together with the device. It is `HttpOnly`, `Secure` and `SameSite=Lax`, and the session expires after 30 days without use.
+- The cookie `__Host-clio_session` holds a random value; the database stores its hash together with the device. It is `HttpOnly`, `Secure` and `SameSite=Lax`, and the session expires after 30 days without use. The time of the last use is written at most once a minute, and the cookie is renewed with it. When `CLIO_PUBLIC_URL` is an `http://` address of the same computer, for development and tests, the cookie is named `clio_session` and is not `Secure`.
 - The user can end one session or all of them, for example after losing a phone. An ended session stops working on the next request.
-- After five wrong passwords from one network address, further attempts from that address have to wait, starting at one minute. The limit is not shared between addresses, so another person's attempts cannot lock the user out.
+- After five wrong passwords from one network address, further attempts from that address have to wait: one minute, then twice as long after each further wrong password, up to one hour. The right password or a day without attempts resets this. The numbers are kept in memory, so a restart resets them too. The limit is not shared between addresses, so another person's attempts cannot lock the user out.
 - Requests that change data must have an `Origin` header equal to `CLIO_PUBLIC_URL`. Other websites therefore cannot send them on the user's behalf.
 
 ### Agent tokens
@@ -73,7 +73,7 @@ Things to know:
 | `GET /health` | `{"status": "ok"}` | Public |
 | `GET /.well-known/oauth-protected-resource/mcp` | Description of the MCP address, published by the MCP SDK | Public; contains no data |
 
-FastAPI also publishes `/docs`, `/redoc` and `/openapi.json` by default, without authentication. Switch them off in production.
+FastAPI also publishes `/docs`, `/redoc` and `/openapi.json` by default, without authentication. They are switched off.
 
 ## REST API
 
@@ -83,12 +83,12 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 
 | Method and address | Purpose |
 | --- | --- |
-| `POST /api/login` | Check the password and set the cookie |
+| `POST /api/login` | Check `password` and set the cookie. `401` with `wrong_password`, or `429` with `too_many_attempts` and `retry_after` in seconds |
 | `POST /api/logout` | End this session |
 | `POST /api/logout-all` | End all sessions, including this one |
-| `GET /api/sessions` | Signed-in devices with last-use times |
+| `GET /api/sessions` | Signed-in devices, the last used first: `id`, `device_name`, `created_at`, `last_used_at`, `current` for the caller's own |
 | `DELETE /api/sessions/{id}` | End one session |
-| `GET /api/session` | Whether the session is valid, and whether Tiro is connected to Claude |
+| `GET /api/session` | `valid`, and from v0.4 whether Tiro is connected to Claude |
 
 ### Library
 
@@ -162,12 +162,12 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 
 | Code | Meaning |
 | --- | --- |
-| `401` | No valid session |
-| `403` | Wrong `Origin` header |
-| `404` | The object does not exist |
+| `401` | No valid session (`not_signed_in`), or a wrong password (`wrong_password`) |
+| `403` | Wrong `Origin` header (`wrong_origin`) |
+| `404` | The object or the address does not exist (`not_found`) |
 | `409` | The object changed since the caller read it, or a proposal is out of date. The body contains the current state |
-| `422` | The request is malformed |
-| `429` | Too many sign-in attempts from this address |
+| `422` | The request is malformed (`invalid_request`) |
+| `429` | Too many sign-in attempts from this address (`too_many_attempts`) |
 
 The body of every error has a `code`, for example `proposal_out_of_date`, and no text for the user. The interface shows its own message for each code.
 

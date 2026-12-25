@@ -249,9 +249,9 @@ The mechanisms above need five more:
 
 | Variable | Purpose |
 | --- | --- |
-| `CLIO_PUBLIC_URL` | The public address, used for cookies, the MCP host allowlist and the address shown in Settings |
+| `CLIO_PUBLIC_URL` | The public address with its port and without a path, used for the `Origin` check, cookies, the MCP host allowlist and the address shown in Settings |
 | `CLIO_DATA_DIR` | Directory on the persistent volume |
-| `CLIO_PASSWORD_HASH` | Hash of the user's password (A7) |
+| `CLIO_PASSWORD_HASH` | Hash of the user's password (A7), made by `python -m server.hash_password` |
 | `CLIO_BACKUP_DIR` | Directory for database backups, preferably on another disk |
 | `CLIO_TIRO_MODEL` | Tiro's model, optional |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Tiro's authorization, see [Access](features/ACCESS.md#tiro-and-the-claude-subscription) |

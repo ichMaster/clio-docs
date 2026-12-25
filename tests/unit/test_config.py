@@ -1,0 +1,60 @@
+from pathlib import Path
+
+import pytest
+
+from server.config import ConfigError, load_settings
+from tests.conftest import PASSWORD_HASH
+
+VALUES = {
+    "CLIO_PUBLIC_URL": "https://docs.example.com:8220",
+    "CLIO_DATA_DIR": "/data",
+    "CLIO_PASSWORD_HASH": PASSWORD_HASH,
+}
+
+
+def test_the_settings_are_read_from_the_environment() -> None:
+    settings = load_settings(VALUES)
+    assert settings.public_url == "https://docs.example.com:8220"
+    assert settings.data_dir == Path("/data")
+    assert settings.is_https
+    assert PASSWORD_HASH not in repr(settings)
+
+
+@pytest.mark.parametrize(
+    ("value", "origin"),
+    [
+        ("https://Docs.Example.com/", "https://docs.example.com"),
+        ("https://docs.example.com:443", "https://docs.example.com"),
+        ("http://127.0.0.1:8220", "http://127.0.0.1:8220"),
+        ("http://[::1]:8220", "http://[::1]:8220"),
+    ],
+)
+def test_the_address_is_written_as_a_browser_writes_the_origin(value: str, origin: str) -> None:
+    assert load_settings(VALUES | {"CLIO_PUBLIC_URL": value}).public_url == origin
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "docs.example.com",
+        "ftp://docs.example.com",
+        "https://docs.example.com/library",
+        "https://user@docs.example.com",
+        "https://docs.example.com:port",
+        "http://docs.example.com",
+    ],
+)
+def test_a_wrong_address_is_refused(value: str) -> None:
+    with pytest.raises(ConfigError, match="CLIO_PUBLIC_URL"):
+        load_settings(VALUES | {"CLIO_PUBLIC_URL": value})
+
+
+def test_all_missing_variables_are_named() -> None:
+    with pytest.raises(ConfigError, match="CLIO_PUBLIC_URL, CLIO_DATA_DIR, CLIO_PASSWORD_HASH"):
+        load_settings({"CLIO_DATA_DIR": " "})
+
+
+def test_a_password_instead_of_its_hash_is_refused_and_not_repeated() -> None:
+    with pytest.raises(ConfigError) as error:
+        load_settings(VALUES | {"CLIO_PASSWORD_HASH": "my password"})
+    assert "my password" not in str(error.value)
