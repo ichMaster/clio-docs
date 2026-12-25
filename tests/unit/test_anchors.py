@@ -1,5 +1,7 @@
 """The anchor table of ARCHITECTURE.md §Comment anchors as a function of two texts."""
 
+import time
+
 import pytest
 
 from server.services.anchors import move_anchors
@@ -136,3 +138,17 @@ def test_a_different_line_end_is_no_change() -> None:
 
 def test_a_number_outside_the_text_has_no_block() -> None:
     assert move_anchors(ALL, ALL, [0, 5]) == {0: None, 5: None}
+
+
+def test_many_similar_blocks_that_all_changed_are_compared_quickly() -> None:
+    old = [
+        f"The meeting about topic number {i} was held on day {i % 30} by the team of the project"
+        for i in range(300)
+    ]
+    new = [text.replace("held", "organised") for text in old]
+    numbers = list(range(5, 15))
+    start = time.process_time()
+    moved = move_anchors("\n\n".join(old), "\n\n".join(new), numbers)
+    # Every change of the text waits for this. It took 17 s before the comparisons were kept.
+    assert time.process_time() - start < 3
+    assert moved == {number: number for number in numbers}
