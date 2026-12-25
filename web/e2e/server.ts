@@ -15,14 +15,24 @@ export const PASSWORD = 'correct horse battery';
 const PASSWORD_HASH =
   'scrypt:16:8:3:FJNST2nt6eGaN7lcQYRCMQ==:hoGWFR3wKdhHwaVkcxWPe-EqxNXFxpngGQnj9XuHSuU=';
 
+/**
+ * A free port. The tests that run at the same time take theirs from different ranges: the system
+ * can give a port to one of them before the service of the other has started to use it.
+ */
 async function freePort(): Promise<number> {
-  const probe = createServer().listen(0, '127.0.0.1');
-  await once(probe, 'listening');
-  const address = probe.address();
-  probe.close();
-  await once(probe, 'close');
-  if (address === null || typeof address === 'string') throw new Error('no port');
-  return address.port;
+  const first = 20_000 + 1000 * test.info().parallelIndex;
+  for (;;) {
+    const port = first + Math.floor(Math.random() * 1000);
+    const probe = createServer().listen(port, '127.0.0.1');
+    const isFree = await once(probe, 'listening').then(
+      () => true,
+      () => false, // another program has it
+    );
+    if (!isFree) continue;
+    probe.close();
+    await once(probe, 'close');
+    return port;
+  }
 }
 
 /** The real service in its own process, on a free port and with its own data directory. */
