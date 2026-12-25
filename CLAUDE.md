@@ -78,7 +78,7 @@ Before the first run: `uv sync`, `npm --prefix web ci`, `npm --prefix web exec -
 
 To run the application, build the interface with `npm --prefix web run build`, make a password hash with `uv run python -m server.hash_password`, and start `uv run python -m server` with `CLIO_PUBLIC_URL=http://127.0.0.1:8220`, `CLIO_DATA_DIR=.data` and the printed `CLIO_PASSWORD_HASH`. While working on the interface, also run `npm --prefix web run dev` and set `CLIO_PUBLIC_URL=http://127.0.0.1:5177`, the address of that development server.
 
-CI (`.github/workflows/ci.yml`) runs the same gates on every push, builds the Docker image and requests `/health`. The gates never call Claude and need no network or secret. `tools/check_container.sh <image>` checks a built image. The **Live** checks have a separate command, recorded here in v0.4; it uses the owner's Claude subscription.
+CI (`.github/workflows/ci.yml`) runs the same gates on every push, builds the Docker image and requests `/health`. The gates never call Claude and need no network or secret. `python3 tools/check_container.py <image>` checks a built image in Docker. The **Live** checks have a separate command, recorded here in v0.4; it uses the owner's Claude subscription.
 
 ## How to work in this repo
 

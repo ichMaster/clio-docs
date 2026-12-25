@@ -1,5 +1,6 @@
-# Every push and pull request: the gates from CLAUDE.md §Gates, and the Docker image.
-# No secret is stored here, and nothing calls Claude.
+# Every push and pull request: the gates from CLAUDE.md §Gates, then the Docker image.
+# `main` publishes the image as `sha-<commit>` and `edge`, a release tag as `vA.B.C` and `latest`.
+# No secret is stored here, and nothing calls Claude. deploy/deploy.sh deploys, not GitHub Actions.
 name: CI
 
 on:
@@ -35,12 +36,32 @@ jobs:
       - name: D0.1.7 All commands in CLAUDE.md §Gates succeed on a fresh copy
         run: python3 tools/gates.py
 
+  # The image is published only after the gates, and it is the same one that was checked.
   image:
+    needs: gates
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Build the image
         run: docker build --tag clio-docs:check .
-      - name: The container starts and /health answers
-        run: tools/check_container.sh clio-docs:check
+      - name: D0.1.1 The container starts and /health answers; D0.1.4 a session survives its restart
+        run: python3 tools/check_container.py clio-docs:check
+      - name: Publish the image of main or of a release
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        env:
+          IMAGE: ghcr.io/ichmaster/clio-docs
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/*) tags="$GITHUB_REF_NAME latest" ;;
+            *) tags="sha-${GITHUB_SHA::7} edge" ;;
+          esac
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for tag in $tags; do
+            docker tag clio-docs:check "$IMAGE:$tag"
+            docker push "$IMAGE:$tag"
+          done

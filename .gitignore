@@ -232,3 +232,7 @@ test-results/
 
 # The library of a local run
 .data/
+
+# The server's configuration and its SSH name
+clio.env
+deploy/.server
