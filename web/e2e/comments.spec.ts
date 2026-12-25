@@ -213,7 +213,8 @@ test('UC-5 the text can be edited beside the shown changes and after the accepta
   await type(page, 'The end.', ' Mine');
   await page.getByRole('button', { name: 'Accept' }).click();
   await expect(card(page, 4)).toContainText('Closed: accepted');
-  // The cursor is still where the user typed.
+  // The cursor is still where the user typed. The text cannot be edited until the page has it.
+  await expect(editor(page)).toHaveAttribute('contenteditable', 'true');
   await editor(page).focus();
   await page.keyboard.type(' too');
   await expect(status(page)).toHaveText('Saved');
