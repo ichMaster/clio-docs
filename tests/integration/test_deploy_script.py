@@ -138,3 +138,12 @@ def test_only_exact_tags_are_accepted(server: Server, tag: str) -> None:
     server.prepare()
     assert server.deploy(tag).returncode == 1
     assert server.tag == "sha-1111111"
+
+
+@pytest.mark.parametrize(
+    "arguments", [("v0.1.0", "--dry-run"), ("v0.1.0", "v0.2.0"), ("--dryrun", "v0.1.0")]
+)
+def test_an_argument_is_never_ignored(server: Server, arguments: tuple[str, ...]) -> None:
+    server.prepare()
+    server.deploy(*arguments)
+    assert (server.tag, server.compose, server.log.read_text()) == ("sha-1111111", "old", "")

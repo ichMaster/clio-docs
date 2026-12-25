@@ -10,11 +10,24 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 dry_run=no
-if [ "${1:-}" = "--dry-run" ]; then
-  dry_run=yes
-  shift
-fi
-tag="${1:-sha-$(git rev-parse HEAD | cut -c1-7)}"
+tag=
+for argument in "$@"; do
+  case "$argument" in
+    --dry-run) dry_run=yes ;;
+    -*)
+      echo "deploy: unknown option '$argument'" >&2
+      exit 1
+      ;;
+    *)
+      if [ -n "$tag" ]; then
+        echo "deploy: only one image tag is possible, got '$tag' and '$argument'" >&2
+        exit 1
+      fi
+      tag="$argument"
+      ;;
+  esac
+done
+tag="${tag:-sha-$(git rev-parse HEAD | cut -c1-7)}"
 if ! [[ "$tag" =~ ^(v[0-9]+\.[0-9]+\.[0-9]+|sha-[0-9a-f]{7})$ ]]; then
   echo "deploy: '$tag' is not an image tag (vA.B.C or sha-1234567)" >&2
   exit 1
