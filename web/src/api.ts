@@ -54,6 +54,12 @@ export interface Draft {
   draft_revision: number;
 }
 
+/** The draft in the last request of a page that is being closed. */
+export interface LastDraft extends Draft {
+  /** The text of a request that may have been read before this one. */
+  previous_text?: string;
+}
+
 export interface Version {
   id: number;
   number: number;
@@ -145,7 +151,7 @@ export const api = {
   saveVersion: (
     id: number,
     reason: 'saved' | 'left' | 'conflict',
-    draft?: Draft,
+    draft?: LastDraft,
     options?: Options,
   ) =>
     request(

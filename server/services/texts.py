@@ -87,11 +87,18 @@ class Texts:
         reason: Reason,
         text: str | None = None,
         draft_revision: int | None = None,
+        previous_text: str | None = None,
     ) -> DocumentText:
-        """Create a version from the draft, after an autosave when a text is given."""
+        """Create a version from the draft, after an autosave when a text is given.
+
+        `previous_text` is one the caller sent shortly before without learning the result. A draft
+        with this text is the caller's own, so its revision is not needed.
+        """
         with self._database.write() as session:
             document = find_document(session, document_id)
             if text is not None:
+                if previous_text == document.draft_text:
+                    draft_revision = document.draft_revision
                 self._change_draft(session, document, text, draft_revision)
             self._add_version(session, document, reason)
             return _state(session, document)

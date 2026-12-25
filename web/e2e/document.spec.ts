@@ -205,6 +205,20 @@ test('D0.2.6 Cmd+S or Ctrl+S, leaving and closing create one version each', asyn
   await expect.poll(() => reasons(page, id)).toEqual(['imported', 'saved', 'left', 'left']);
 });
 
+test('D0.2.6 the last words are saved when a page is closed during a slow request', async ({
+  page,
+}) => {
+  const id = await open(page, 'one\n');
+  const saving = page.waitForRequest('**/draft');
+  await page.route('**/draft', () => {}); // it never arrives
+  await type(page, 'one', ' A');
+  await saving;
+  await page.keyboard.type(' B');
+  await page.reload();
+  await expect(editor(page)).toBeVisible();
+  await expect.poll(async () => (await read(page, id)).text).toBe('one A B\n');
+});
+
 test('UC-8 versions are compared, and an old one is restored', async ({ page, isMobile }) => {
   const id = await open(page, 'The first text.\n\nSame.\n');
   for (const text of ['The second text.\n\nSame.\n', 'The third text.\n\nSame.\n']) {

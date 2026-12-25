@@ -134,3 +134,16 @@ def test_the_versions_of_a_deleted_document_are_hidden(
     for read in (lambda: texts.versions(document), lambda: texts.version(version)):
         with pytest.raises(NotFound):
             read()
+
+
+def test_d0_2_5_a_last_request_follows_one_whose_answer_never_came(
+    texts: Texts, document: int
+) -> None:
+    texts.save_draft(document, "two", 1)
+    saved = texts.save_version(document, "left", "three", 1, previous_text="two")
+    assert (saved.text, saved.draft_revision) == ("three", 3)
+
+    texts.save_draft(document, "from the phone", 3)
+    with pytest.raises(DocumentChanged):
+        texts.save_version(document, "left", "five", 3, previous_text="four")
+    assert texts.get(document).text == "from the phone"

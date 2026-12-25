@@ -144,6 +144,18 @@ def test_d0_2_5_an_out_of_date_revision_gets_409_with_the_current_state(
     assert signed_in.get(address).json()["text"] == "two"
 
 
+def test_the_last_request_of_a_page_follows_one_without_an_answer(signed_in: TestClient) -> None:
+    address = f"/api/documents/{create(signed_in, 'Plan', text='one')['id']}"
+    signed_in.put(f"{address}/draft", json={"text": "two", "draft_revision": 1})
+    draft = {"text": "three", "draft_revision": 1, "previous_text": "not two"}
+    refused = signed_in.post(f"{address}/versions", json={"reason": "left", "draft": draft})
+    assert (refused.status_code, refused.json()["code"]) == (409, "document_changed")
+    draft["previous_text"] = "two"
+    saved = signed_in.post(f"{address}/versions", json={"reason": "left", "draft": draft})
+    assert saved.json()["draft_revision"] == 3
+    assert signed_in.get(address).json()["text"] == "three"
+
+
 def test_the_version_record(signed_in: TestClient) -> None:
     document = create(signed_in, "Plan", text="one")
     address = f"/api/documents/{document['id']}"

@@ -118,7 +118,7 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 | --- | --- |
 | `PUT /api/documents/{id}/draft` | Autosave: `text`, `draft_revision`. Returns the new revision. `409` with `document_changed` and the current `document` if the revision is out of date and the text differs |
 | `GET /api/documents/{id}/versions` | List of versions, the last one first, without text: `number`, author, `reason`, `restored_number`, `created_at` |
-| `POST /api/documents/{id}/versions` | Create a version from the draft: `reason` (`saved`, `left` or `conflict`), and optionally `draft` with `text` and `draft_revision` to autosave in the same step |
+| `POST /api/documents/{id}/versions` | Create a version from the draft: `reason` (`saved`, `left` or `conflict`), and optionally `draft` with `text` and `draft_revision` to autosave in the same step. A page that is being closed adds the `previous_text` of a request it has no answer to yet; if the draft has exactly this text, its revision does not matter |
 | `GET /api/versions/{id}` | One version with its text |
 | `POST /api/documents/{id}/restore` | Create a new version from an old one: `version_id`. Returns the document with its new text |
 

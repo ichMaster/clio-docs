@@ -1,4 +1,4 @@
-import { type api, ApiFailure, type DocumentText } from '../api';
+import { type api, ApiFailure, type DocumentText, type LastDraft } from '../api';
 
 export type SaveState =
   | { kind: 'saved' | 'saving' }
@@ -38,6 +38,8 @@ export class Saver {
   private needsVersion = false;
   private version: 'saved' | 'left' | undefined;
   private running: Promise<void> | undefined;
+  /** The text in the request that is on its way. */
+  private sending: string | undefined;
   private isAsked = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private waitsSince: number | undefined;
@@ -118,16 +120,13 @@ export class Saver {
 
   /** The browser closes or reloads the page: one last request, which the browser still finishes. */
   closing(): void {
-    const text = this.text();
-    const isNew = text !== this.draft.text;
-    if (this.state.kind === 'conflict' || (!isNew && !this.needsVersion)) return;
-    // A request that is on its way has been read by the server before this one.
-    const revision = this.draft.revision + (this.running ? 1 : 0);
-    const draft = isNew && fits(text) ? { text, draft_revision: revision } : undefined;
-    this.requests.saveVersion(this.id, 'left', draft, { keepalive: true }).then(
+    const draft = this.lastDraft();
+    if (this.state.kind === 'conflict' || (!draft && !this.needsVersion)) return;
+    const sent = draft && fits(draft) ? draft : undefined;
+    this.requests.saveVersion(this.id, 'left', sent, { keepalive: true }).then(
       // The page can come back when the user presses "Back".
       (answer) => {
-        if (draft) this.draft = { text, revision: answer.draft_revision };
+        if (sent) this.draft = { text: sent.text, revision: answer.draft_revision };
       },
       () => {},
     );
@@ -135,8 +134,21 @@ export class Saver {
 
   /** Whether text would be lost if the page were closed now. */
   get isAtRisk(): boolean {
-    if (this.state.kind === 'saving') return !fits(this.text());
+    const draft = this.lastDraft();
+    if (this.state.kind === 'saving') return draft !== undefined && !fits(draft);
     return this.state.kind !== 'saved';
+  }
+
+  /**
+   * What the last request has to carry. Nobody can say whether the server has read the request that
+   * is on its way, so its text goes with this one: the server then knows it as this page's own.
+   */
+  private lastDraft(): LastDraft | undefined {
+    const text = this.text();
+    const { sending } = this;
+    if (sending === undefined && text === this.draft.text) return undefined;
+    const draft = { text, draft_revision: this.draft.revision };
+    return sending === undefined || sending === text ? draft : { ...draft, previous_text: sending };
   }
 
   /** After a conflict: keep the text of this device. The other one goes into the history first. */
@@ -174,6 +186,7 @@ export class Saver {
       if (!isNew && !reason) break;
       if (this.state.kind === 'saved') this.show({ kind: 'saving' });
       const draft = { text, draft_revision: this.draft.revision };
+      if (isNew) this.sending = text;
       try {
         const answer = reason
           ? await this.requests.saveVersion(this.id, reason, isNew ? draft : undefined)
@@ -186,6 +199,8 @@ export class Saver {
         if (!(failure instanceof ApiFailure)) throw failure;
         this.failed(failure);
         return;
+      } finally {
+        this.sending = undefined;
       }
     }
     // Something was typed in the meantime if the next request is already planned.
@@ -224,8 +239,8 @@ export class Saver {
   }
 }
 
-function fits(text: string): boolean {
-  return new TextEncoder().encode(JSON.stringify(text)).length <= LAST_REQUEST;
+function fits(draft: LastDraft): boolean {
+  return new TextEncoder().encode(JSON.stringify(draft)).length <= LAST_REQUEST;
 }
 
 /** The savers of all documents that were opened since the application was loaded. */

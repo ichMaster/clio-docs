@@ -77,10 +77,15 @@ class Draft(BaseModel):
     draft_revision: int
 
 
+class LastDraft(Draft):
+    # The text of a request that may have arrived before this one, from a page that was closed.
+    previous_text: MarkdownText | None = None
+
+
 class NewVersion(BaseModel):
     reason: Literal["saved", "left", "conflict"] = "saved"
     # An autosave in the same step, for text that has not been saved yet.
-    draft: Draft | None = None
+    draft: LastDraft | None = None
 
 
 class VersionResponse(BaseModel, from_attributes=True):
@@ -175,6 +180,7 @@ def library_router(library: Library, texts: Texts, export: Export, clock: Clock)
             body.reason,
             text=draft.text if draft else None,
             draft_revision=draft.draft_revision if draft else None,
+            previous_text=draft.previous_text if draft else None,
         )
         return DraftState.model_validate(document)
 

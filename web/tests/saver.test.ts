@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { ApiFailure, type DocumentText, type Draft } from '../src/api';
+import { ApiFailure, type DocumentText, type Draft, type LastDraft } from '../src/api';
 import { Saver, Savers } from '../src/editor/saver';
 
 const opened: DocumentText = {
@@ -21,6 +21,8 @@ class Server {
   failure: string | undefined;
   /** Requests wait here until they are let through. */
   gate: Promise<void> | undefined;
+  /** Answers wait here: the server has read the request, and the browser does not know it yet. */
+  answers: Promise<void> | undefined;
 
   readonly saveDraft = async (_id: number, draft: Draft) => {
     await this.receive();
@@ -28,7 +30,7 @@ class Server {
     return this.state();
   };
 
-  readonly saveVersion = async (_id: number, reason: string, draft?: Draft) => {
+  readonly saveVersion = async (_id: number, reason: string, draft?: LastDraft) => {
     await this.receive();
     if (draft) this.change(draft);
     if (this.versions.at(-1)?.text !== this.text) this.versions.push({ text: this.text, reason });
@@ -45,17 +47,19 @@ class Server {
     if (this.failure) throw new ApiFailure(this.failure);
   }
 
-  change({ text, draft_revision }: Draft) {
+  change({ text, draft_revision, previous_text }: LastDraft) {
     if (text === this.text) return;
-    if (draft_revision !== this.revision) {
+    if (draft_revision !== this.revision && previous_text !== this.text) {
       throw new ApiFailure('document_changed', { document: this.document });
     }
     this.text = text;
     this.revision++;
   }
 
-  private state() {
-    return { draft_revision: this.revision, current_version_id: this.versions.length };
+  private async state() {
+    const state = { draft_revision: this.revision, current_version_id: this.versions.length };
+    await this.answers;
+    return state;
   }
 }
 
@@ -193,20 +197,66 @@ describe('versions', () => {
     expect(server.requests).toBe(1);
   });
 
-  test('closing the browser during a request does not cause a conflict', async () => {
-    type('two');
-    void saver.save();
-    await Promise.resolve();
-    text = 'three';
-    saver.closing();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(server.versions.at(-1)).toEqual({ text: 'three', reason: 'left' });
+  describe('when the browser is closed during a request', () => {
+    /** The server reads the running request before the last one, after it, or never. */
+    async function close(last: string, running: 'before' | 'after' | 'never') {
+      let arrive = () => {};
+      const wait = new Promise<void>((resolve) => (arrive = resolve));
+      if (running === 'before') server.answers = wait;
+      else server.gate = wait;
+      void saver.save(saver.isPending ? undefined : 'saved');
+      await vi.advanceTimersByTimeAsync(0);
+      [server.gate, server.answers] = [undefined, undefined];
+      type(last);
+      saver.closing();
+      if (running === 'after') arrive();
+      await vi.advanceTimersByTimeAsync(0);
+    }
+
+    test.each(['before', 'after', 'never'] as const)(
+      'the last words are saved if the server reads that request %s the last one',
+      async (running) => {
+        type('two');
+        await close('two LAST', running);
+        expect(server.text).toBe('two LAST');
+        expect(server.versions.at(-1)).toEqual({ text: 'two LAST', reason: 'left' });
+      },
+    );
+
+    test('also if that request carried no text', async () => {
+      type('two');
+      await vi.advanceTimersByTimeAsync(1_000);
+      await close('two LAST', 'never');
+      expect(server.text).toBe('two LAST');
+    });
+
+    test('also if the user went back to the text before', async () => {
+      type('two');
+      await close('one', 'before');
+      expect(server.text).toBe('one');
+    });
+
+    test('the text of another device is not overwritten', async () => {
+      type('two');
+      server.change({ text: 'other', draft_revision: 1 });
+      await close('two LAST', 'never');
+      expect(server.text).toBe('other');
+    });
   });
 
   test('the user is warned only when the text is too long for the last request', () => {
     type('two');
     expect(saver.isAtRisk).toBe(false);
     type('й'.repeat(40_000));
+    expect(saver.isAtRisk).toBe(true);
+  });
+
+  test('a request on its way makes the last one longer', async () => {
+    server.gate = new Promise(() => {});
+    type('a'.repeat(40_000));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(saver.isAtRisk).toBe(false);
+    type('b'.repeat(40_000));
     expect(saver.isAtRisk).toBe(true);
   });
 });
