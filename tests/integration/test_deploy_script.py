@@ -21,6 +21,7 @@ case "$*" in
 esac""",
     "curl": """[ -n "${SICK:-}" ] || printf '{"status":"ok"}'""",
     "sleep": "true",
+    "seq": "echo 1 2 3",  # the tries of /health; 60 of them start too many programs for a test
 }
 
 

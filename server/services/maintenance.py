@@ -2,6 +2,8 @@
 
 import asyncio
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -30,10 +32,26 @@ class Maintenance:
         self._clock = clock
         self._wait_until: datetime | None = None  # after a failed backup
 
-    async def run(self) -> None:
-        while True:
-            await run_in_threadpool(self.tick)
-            await asyncio.sleep(EVERY)
+    @asynccontextmanager
+    async def running(self) -> AsyncIterator[None]:
+        """Work in the background. At the end a step that has begun is finished first.
+
+        Cancelling the task would not do that: its thread would go on with a closed database.
+        """
+        stop = asyncio.Event()
+
+        async def work() -> None:
+            while not stop.is_set():
+                await run_in_threadpool(self.tick)
+                with suppress(TimeoutError):
+                    await asyncio.wait_for(stop.wait(), EVERY)
+
+        task = asyncio.create_task(work())
+        try:
+            yield
+        finally:
+            stop.set()
+            await task
 
     def tick(self) -> None:
         for work in (self._texts.save_idle_drafts, self._daily_work):

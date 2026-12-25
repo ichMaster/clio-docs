@@ -34,3 +34,6 @@ select = ["B", "E", "F", "I", "SIM", "UP"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "--strict-markers"
+# A test that hangs prints where it waits and ends the run, instead of waiting for ever.
+faulthandler_timeout = 120
+faulthandler_exit_on_timeout = true

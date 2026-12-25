@@ -1,8 +1,7 @@
 """The FastAPI application: REST addresses, the interface's pages and `/health`."""
 
-import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -42,11 +41,8 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        daily_work = asyncio.create_task(maintenance.run())
-        yield
-        daily_work.cancel()
-        with suppress(asyncio.CancelledError):
-            await daily_work  # a step that has begun is finished first
+        async with maintenance.running():
+            yield
         database.close()
 
     app = FastAPI(

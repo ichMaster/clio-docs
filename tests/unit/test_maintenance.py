@@ -1,8 +1,10 @@
 import logging
 import shutil
+import time
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
 from server.app import create_app
 from server.config import Settings
@@ -95,3 +97,20 @@ def test_an_interrupted_backup_is_not_taken_for_a_backup(
     (backup_dir / "clio-2027-01-01.unfinished").write_text("half a file")
     service.daily.tick()
     assert [path.name for path in backup_dir.iterdir()] == ["clio-2027-01-01.db"]
+
+
+def test_the_service_finishes_a_step_that_has_begun_before_it_stops(
+    settings: Settings, web_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    steps = []
+
+    def tick(_self: Maintenance) -> None:
+        steps.append("begun")
+        time.sleep(0.3)
+        steps.append("finished")
+
+    monkeypatch.setattr(Maintenance, "tick", tick)
+    with TestClient(create_app(settings, web_dir)):
+        while not steps:
+            time.sleep(0.01)
+    assert steps == ["begun", "finished"]
