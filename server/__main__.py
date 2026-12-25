@@ -49,7 +49,7 @@ def main(answer: Answer | None = None) -> None:
             proxy_headers=False,  # uvicorn would trust the headers on both ports
             timeout_graceful_shutdown=STOP_WITHIN,
         ),
-        app.state.events,
+        app.state.stopping,
     )
     with contextlib.suppress(KeyboardInterrupt):
         server.run(sockets=[open_port(args.host, port) for port in ports])

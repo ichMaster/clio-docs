@@ -151,7 +151,7 @@ def serve(
     tiro = Tiro(answer, number, limit) if answer else None
     app = create_app(replace(settings, public_url=address), web_dir, clock, tiro=tiro)
     config = uvicorn.Config(app, log_level="warning", timeout_graceful_shutdown=5)
-    server = Server(config, app.state.events)
+    server = Server(config, app.state.stopping)
     thread = Thread(target=server.run, kwargs={"sockets": [port]})
     thread.start()
     while not server.started and thread.is_alive():

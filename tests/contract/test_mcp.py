@@ -1,7 +1,11 @@
 """The MCP server as an agent sees it: over HTTP, with a token (ACCESS.md §MCP)."""
 
+import asyncio
+
 import httpx2
 import pytest
+from mcp import Client
+from mcp.client.oauth import BearerAuth
 
 from tests.agent import Agent, ToolFailed
 from tests.conftest import Connect, FakeClock
@@ -345,6 +349,22 @@ def test_d0_3_8_every_case_of_the_error_table_has_its_message(
         changes=[{"action": "replace", "block": 1, "text": "# New"}],
     )
     assert user.get(f"/api/documents/{number}").json()["text"] == draft["text"]
+
+
+def test_no_agent_can_keep_a_connection_open(user: httpx2.Client, address: str) -> None:
+    """A stream would go on after its token was revoked, and the service would wait for it."""
+    token = user.post("/api/agent-tokens", json={"name": "Agent"}).json()["token"]
+
+    async def listen() -> None:
+        async with (
+            Client(f"{address}/mcp", auth=BearerAuth(token)) as client,
+            client.listen(tools_list_changed=True),
+        ):
+            pass
+
+    with pytest.raises(BaseException) as failed:  # noqa: PT011 - the SDK puts it into a group
+        asyncio.run(asyncio.wait_for(listen(), 10))
+    assert not isinstance(failed.value, TimeoutError)
 
 
 def test_only_requests_for_this_service_are_answered(user: httpx2.Client, address: str) -> None:

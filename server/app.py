@@ -75,6 +75,17 @@ def create_app(
     mcp = create_mcp_server(settings.public_url, caller, library, texts, comments, proposals)
     mcp_app = mcp_application(mcp, settings.public_url)
     connection = Connection(database.events, settings.has_claude_token)
+    queue = None
+    if tiro is not None:
+        queue = Queue(
+            Runs(database, clock),
+            run_tokens,
+            database.events,
+            connection,
+            tiro.answer,
+            f"http://127.0.0.1:{tiro.port}{MCP_PATH}",
+            tiro.limit,
+        )
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -82,19 +93,15 @@ def create_app(
             running.callback(database.close)
             await running.enter_async_context(maintenance.running())
             await running.enter_async_context(mcp.session_manager.run())
-            if tiro is not None:
-                mcp_url = f"http://127.0.0.1:{tiro.port}{MCP_PATH}"
-                queue = Queue(
-                    Runs(database, clock),
-                    run_tokens,
-                    database.events,
-                    connection,
-                    tiro.answer,
-                    mcp_url,
-                    tiro.limit,
-                )
+            if queue is not None:
                 await running.enter_async_context(queue.running())
             yield
+
+    def stopping() -> None:
+        """The service stops taking requests, but still waits for those that are open."""
+        if queue is not None:
+            queue.stop()  # Tiro could not reach `/mcp` any more
+        database.events.close()  # it would otherwise wait for the browsers to leave
 
     app = FastAPI(
         title="Clio Docs",
@@ -112,7 +119,7 @@ def create_app(
     app.include_router(comments_router(comments, proposals))
     app.include_router(tokens_router(tokens, f"{settings.public_url}{MCP_PATH}"))
     app.include_router(events_router(database.events, sessions))
-    app.state.events = database.events
+    app.state.stopping = stopping
     # The MCP application checks the tokens itself. It gets only its own addresses: mounted at "/"
     # it would answer everything that is not found here.
     for path in (MCP_PATH, f"/.well-known/oauth-protected-resource{MCP_PATH}"):

@@ -188,6 +188,7 @@ Tiro answers every new comment, and an external agent can answer the same one. A
 - **A run that nobody needs is stopped.** Closing the comment, accepting a proposal or deleting the block cancels it. So does putting the document into the trash.
 - **The end of a run.** It is done when it has created a proposal or a reply, whatever happens to the program afterwards. Otherwise it has failed, with a reason code from [ACCESS.md](features/ACCESS.md#why-tiro-could-not-answer).
 - **Each run has its own MCP token.** It exists only in memory and stops working when the run ends. The token tells the server which run writes. The run can answer only its own comment, and the transaction that stores its answer checks that the run is still wanted, so a program that was stopped too late writes nothing.
+- **When the service stops,** the queue stops first and ends the program that is running. Tiro could otherwise not reach `/mcp` while the service waits for open requests, and the runs would fail.
 - **After a restart** a run that is still marked as running was interrupted. If it had already created its proposal or reply, it is done; otherwise it is queued again. A run that was interrupted three times has failed, so a run that stops the whole service is not repeated for ever.
 
 ## Tiro

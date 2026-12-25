@@ -176,6 +176,7 @@ def create_mcp_server(
             validate_token_resource=False,
         ),
         log_level=None,  # the logging of the service stays as it is
+        subscriptions=False,  # nothing changes here that an agent could wait for
     )
 
     @server.tool()

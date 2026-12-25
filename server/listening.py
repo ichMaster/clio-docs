@@ -7,12 +7,11 @@ would be the device's own claim, and with it a device could avoid the wait after
 
 import socket
 import sys
+from collections.abc import Callable
 
 import uvicorn
 from starlette.types import ASGIApp, Receive, Scope, Send
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
-
-from server.events import Events
 
 
 class ProxyHeaders:
@@ -32,14 +31,14 @@ class ProxyHeaders:
 
 
 class Server(uvicorn.Server):
-    """Ends the event streams before it stops. It would otherwise wait for browsers to leave."""
+    """Calls `stopping` before it closes its ports and waits for the requests that are open."""
 
-    def __init__(self, config: uvicorn.Config, events: Events) -> None:
+    def __init__(self, config: uvicorn.Config, stopping: Callable[[], None]) -> None:
         super().__init__(config)
-        self._events = events
+        self._stopping = stopping
 
     async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
-        self._events.close()
+        self._stopping()
         await super().shutdown(sockets)
 
 

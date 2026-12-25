@@ -4,6 +4,8 @@ import asyncio
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from socket import socket
+from urllib.parse import urlsplit
 
 import httpx2
 import pytest
@@ -213,6 +215,38 @@ def test_d0_4_4_after_a_restart_the_comment_gets_one_answer(
         assert [job.comment_id for job in after.jobs] == answered
         headers = {"Authorization": f"Bearer {begun[0].token}"}
         assert httpx2.post(f"{address}/mcp", headers=headers, json={}).status_code == 401
+
+
+def test_d0_4_4_stopping_during_an_open_request_loses_no_run(
+    settings: Settings, web_dir: Path, clock: FakeClock
+) -> None:
+    """The server refuses new connections at once, but waits for a request that is still open."""
+    begun: list[Job] = []
+
+    async def slow(job: Job) -> None:
+        begun.append(job)
+        await asyncio.sleep(0.5)
+        await scripted_tiro(job)
+
+    with (
+        socket() as phone,
+        serve(settings, web_dir, clock, slow) as address,
+        signed_in_user(address) as user,
+    ):
+        document = user.post("/api/documents", json={"name": "Trip", "text": TEXT}).json()["id"]
+        items = [comment(user, document, "reply: Yes.") for _ in range(3)]
+        until(lambda: begun)
+        place = urlsplit(address)
+        assert place.hostname and place.port
+        phone.connect((place.hostname, place.port))
+        head = f"POST /api/login HTTP/1.1\r\nHost: {place.netloc}\r\nOrigin: {address}\r\n"
+        phone.sendall(f"{head}Content-Length: 1000\r\n\r\n{{".encode())
+        time.sleep(0.1)
+
+    with serve(settings, web_dir, clock, scripted_tiro) as address, signed_in_user(address) as user:
+        for item in items:
+            until(lambda item=item: read(user, document, item)["status"] == "replied")
+            assert len(read(user, document, item)["replies"]) == 1
 
 
 def test_a_new_proposal_for_one_that_is_out_of_date(user: httpx2.Client, document: int) -> None:

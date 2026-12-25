@@ -247,7 +247,7 @@ A proposal made from an older version of the same document is not an error; it i
 
 ### Mounting `/mcp` in FastAPI
 
-`server/mcp_server.py` keeps no sessions (`stateless_http`) and answers with plain JSON. A restart of the service therefore breaks no connected agent.
+`server/mcp_server.py` keeps no sessions (`stateless_http`), answers with plain JSON and opens no streams. A restart of the service therefore breaks no connected agent, and nothing goes on after a token is revoked.
 
 Four points from the MCP SDK documentation are easy to miss:
 

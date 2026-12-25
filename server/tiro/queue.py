@@ -90,9 +90,13 @@ class Queue:
         try:
             yield
         finally:
-            self._is_stopping = True
-            self._changed.set()
+            self.stop()
             await worker
+
+    def stop(self) -> None:
+        """Start nothing more and end the program that is running."""
+        self._is_stopping = True
+        self._changed.set()
 
     async def _work(self) -> None:
         while not self._is_stopping:
@@ -119,9 +123,9 @@ class Queue:
             self._tokens.remove(token)
             program.cancel()
             await asyncio.wait({program})
+        if self._is_stopping:
+            return  # `Runs.next` finds it after the start, whether it has answered or not
         error = "too_long" if not is_in_time else _error(program, task.run_id)
-        if self._is_stopping and program.cancelled():
-            return  # `Runs.next` finds it after the start
         if not program.cancelled():
             self._connection.learn(error)
         await run_in_threadpool(self._runs.finish, task.run_id, error)
