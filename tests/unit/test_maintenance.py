@@ -1,0 +1,97 @@
+import logging
+import shutil
+from pathlib import Path
+
+import pytest
+
+from server.app import create_app
+from server.config import Settings
+from server.database import Database
+from server.services.library import Library
+from server.services.maintenance import Maintenance
+from server.services.texts import Texts
+from tests.conftest import PASSWORD_HASH, PUBLIC_URL, FakeClock
+
+
+class Service:
+    def __init__(self, database: Database, backup_dir: Path, clock: FakeClock) -> None:
+        self.library = Library(database, clock)
+        self.texts = Texts(database, clock)
+        self.daily = Maintenance(database, self.library, self.texts, backup_dir, clock)
+
+
+@pytest.fixture
+def backup_dir(tmp_path: Path) -> Path:
+    return tmp_path / "another disk" / "backups"
+
+
+@pytest.fixture
+def service(database: Database, backup_dir: Path, clock: FakeClock) -> Service:
+    return Service(database, backup_dir, clock)
+
+
+def test_d0_2_9_a_backup_is_written_every_day_and_14_are_kept(
+    service: Service, backup_dir: Path, clock: FakeClock
+) -> None:
+    for _ in range(20 * 24):
+        service.daily.tick()
+        clock.advance(hours=1)
+
+    files = sorted(path.name for path in backup_dir.iterdir())
+    # The clock starts on 2027-01-01 at noon.
+    assert files == [f"clio-2027-01-{day:02}.db" for day in range(8, 22)]
+
+
+def test_d0_2_9_a_service_started_from_a_backup_shows_the_same_documents(
+    service: Service, backup_dir: Path, tmp_path: Path, web_dir: Path, clock: FakeClock
+) -> None:
+    folder = service.library.create_folder("Folder", None).id
+    document = service.texts.create("Notes", folder, "# Нотатки\r\n", "imported").id
+    service.texts.save_draft(document, "a draft", 1)
+    service.daily.tick()
+
+    data_dir = tmp_path / "restored"
+    data_dir.mkdir()
+    (backup,) = backup_dir.iterdir()
+    assert backup.stat().st_mode & 0o777 == 0o600
+    shutil.copy(backup, data_dir / "clio.db")
+    create_app(Settings(PUBLIC_URL, data_dir, PASSWORD_HASH, backup_dir), web_dir, clock)
+    database = Database(data_dir / "clio.db")
+    restored = Service(database, backup_dir, clock)
+    assert restored.library.tree() == service.library.tree()
+    assert restored.texts.get(document) == service.texts.get(document)
+    assert restored.texts.versions(document) == service.texts.versions(document)
+    database.close()
+
+
+def test_the_daily_work_removes_expired_items(service: Service, clock: FakeClock) -> None:
+    service.library.delete_document(service.texts.create("old", None, "", "created").id)
+    clock.advance(days=30)
+    service.daily.tick()
+    assert service.library.trash() == []
+
+
+def test_a_failed_backup_is_tried_again_and_reported_without_any_text(
+    service: Service, backup_dir: Path, clock: FakeClock, caplog: pytest.LogCaptureFixture
+) -> None:
+    backup_dir.parent.write_text("a file where the folder should be")
+    service.texts.create("private name", None, "private text", "created")
+    with caplog.at_level(logging.ERROR):
+        service.daily.tick()
+        service.daily.tick()
+    assert len(caplog.records) == 1
+    assert "private" not in caplog.text
+
+    backup_dir.parent.unlink()
+    clock.advance(hours=1)
+    service.daily.tick()
+    assert [path.name for path in backup_dir.iterdir()] == ["clio-2027-01-01.db"]
+
+
+def test_an_interrupted_backup_is_not_taken_for_a_backup(
+    service: Service, backup_dir: Path
+) -> None:
+    backup_dir.mkdir(parents=True)
+    (backup_dir / "clio-2027-01-01.unfinished").write_text("half a file")
+    service.daily.tick()
+    assert [path.name for path in backup_dir.iterdir()] == ["clio-2027-01-01.db"]

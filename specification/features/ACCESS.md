@@ -69,7 +69,9 @@ Things to know:
 | --- | --- | --- |
 | `GET /` | The web interface | Public; contains no data |
 | `GET /d/{document_id}` | The web interface with a document open | Public; contains no data |
-| `GET /proposals`, `/chat`, `/settings` | The web interface on that screen | Public; contains no data |
+| `GET /d/{document_id}/history` | The web interface with the history of a document | Public; contains no data |
+| `GET /f/{folder_id}` | The web interface with a folder of the library open | Public; contains no data |
+| `GET /trash`, `/proposals`, `/chat`, `/settings` | The web interface on that screen | Public; contains no data |
 | `GET /assets/*` | Scripts and styles | Public |
 | `GET /health` | `{"status": "ok"}` | Public |
 | `GET /.well-known/oauth-protected-resource/mcp` | Description of the MCP address, published by the MCP SDK | Public; contains no data |
@@ -78,7 +80,7 @@ FastAPI also publishes `/docs`, `/redoc` and `/openapi.json` by default, without
 
 ## REST API
 
-All addresses need the user's session, except `POST /api/login`. Requests and responses are JSON.
+All addresses need the user's session, except `POST /api/login`. Requests and responses are JSON. A name has 1 to 200 characters, a text at most 5 million.
 
 ### Session
 
@@ -95,30 +97,30 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 
 | Method and address | Purpose |
 | --- | --- |
-| `GET /api/tree` | All folders and documents, without text |
+| `GET /api/tree` | All folders and documents, without text; for each document the time and the author of its last version |
 | `POST /api/folders` | Create a folder: `name`, `parent_id` |
-| `PATCH /api/folders/{id}` | Rename or move |
+| `PATCH /api/folders/{id}` | Rename (`name`) or move (`parent_id`, `null` for the top level). `409` with `folder_into_itself` for a move into itself or a folder inside it |
 | `DELETE /api/folders/{id}` | Move to the trash with everything inside |
 | `POST /api/documents` | Create a document: `name`, `folder_id`, `text` (optional, used for import) (A13) |
 | `GET /api/documents/{id}` | Draft text, `draft_revision`, `current_version_id` |
-| `PATCH /api/documents/{id}` | Rename or move |
+| `PATCH /api/documents/{id}` | Rename (`name`) or move (`folder_id`, `null` for the top level) |
 | `DELETE /api/documents/{id}` | Move to the trash with its versions, comments and proposals (A9) |
 | `GET /api/documents/{id}/export` | Download the text as an `.md` file |
 | `GET /api/export` | Download the whole library as a ZIP archive of `.md` files in folders |
-| `GET /api/trash` | Deleted folders and documents with the date of permanent removal |
-| `POST /api/trash/{id}/recover` | Return an item to its folder, or to the top level if the folder no longer exists |
-| `DELETE /api/trash/{id}` | Remove one item permanently |
+| `GET /api/trash` | Deleted folders and documents, the last deleted first: `kind` (`folder` or `document`), `id`, `name`, the folder it `was_in`, the number of `documents` in a folder, and the date of permanent removal |
+| `POST /api/trash/{kind}/{id}/recover` | Return an item to its folder, or to the top level if the folder no longer exists or is in the trash itself |
+| `DELETE /api/trash/{kind}/{id}` | Remove one item permanently |
 | `DELETE /api/trash` | Empty the trash |
 
 ### Text and versions
 
 | Method and address | Purpose |
 | --- | --- |
-| `PUT /api/documents/{id}/draft` | Autosave: `text`, `draft_revision`. `409` if the revision is out of date |
-| `GET /api/documents/{id}/versions` | List of versions, without text |
-| `POST /api/documents/{id}/versions` | Create a version from the draft |
+| `PUT /api/documents/{id}/draft` | Autosave: `text`, `draft_revision`. Returns the new revision. `409` with `document_changed` and the current `document` if the revision is out of date and the text differs |
+| `GET /api/documents/{id}/versions` | List of versions, the last one first, without text: `number`, author, `reason`, `restored_number`, `created_at` |
+| `POST /api/documents/{id}/versions` | Create a version from the draft: `reason` (`saved`, `left` or `conflict`), and optionally `draft` with `text` and `draft_revision` to autosave in the same step |
 | `GET /api/versions/{id}` | One version with its text |
-| `POST /api/documents/{id}/restore` | Create a new version from an old one: `version_id` |
+| `POST /api/documents/{id}/restore` | Create a new version from an old one: `version_id`. Returns the document with its new text |
 
 ### Comments and proposals
 

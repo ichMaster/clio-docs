@@ -83,10 +83,12 @@ sequenceDiagram
 
 The concept asks for both autosave and a version for every save. Storing a full copy of the text every few seconds would fill the history with near-identical entries, so the two are separated (A1):
 
-- **Autosave** writes to `document.draft_text` and increases `draft_revision`. The request carries the revision the editor started from; if it is out of date, the server answers `409` and nothing is overwritten.
-- **A version** is created from the draft when the user saves explicitly, leaves the document or stops typing for five minutes. It is also created just before a comment is stored, a proposal is accepted or an agent reads the document. If the draft equals the current version, no version is created.
+- **Autosave** writes to `document.draft_text` and increases `draft_revision`. The request carries the revision the editor started from; if it is out of date, the server answers `409` and nothing is overwritten. The same text sent again is not a conflict: it is a repeated request whose answer was lost.
+- **A version** is created from the draft when the user saves explicitly, leaves the document or stops typing for five minutes. It is also created just before a comment is stored, a proposal is accepted or an agent reads the document. If the draft equals the current version, no version is created. The five minutes are counted by the server from the last autosave, so the version is created also when the browser was closed. Every version records the reason why it was created.
 
 Agents receive only versions, so that a proposal always has a fixed base. Because `read_document` first saves the draft as a version, an agent never gets text older than the user's last autosave.
+
+Restoring first saves a draft that is not in the history yet as a version, then adds the old text as a new version.
 
 When a proposal is accepted or a version is restored, the draft is replaced with the new text and `draft_revision` increases. An editor that is open on any device loads the new text; if it has unsaved changes, it follows the conflict path in [UC-3](features/UX.md#uc-3-write-and-edit-a-document).
 
@@ -230,8 +232,8 @@ The first five tables are the entities from the concept.
 | Table | Main columns |
 | --- | --- |
 | `folder` | id, name, parent_id, deleted_at |
-| `document` | id, name, folder_id, current_version_id, draft_text, draft_revision, deleted_at |
-| `version` | id, document_id, text, author_type (user or agent), author_name, created_at, proposal_id |
+| `document` | id, name, folder_id, draft_text, draft_revision, draft_saved_at (empty when the last version has the same text), deleted_at |
+| `version` | id, document_id, number (from 1 in each document), text, author_type (user or agent), author_name (of an agent), reason, restored_number, created_at, proposal_id. The current version is the one with the highest number |
 | `comment` | id, document_id, author_type, author_name, text, state (open, closed), close_reason (accepted, block deleted, by user), block_index, block_text, anchor_version_id, created_at, closed_at |
 | `proposal` | id, document_id, comment_id (optional), agent_run_id (Tiro only), base_version_id, agent_name, text, note, state (pending, accepted, rejected), reject_reason (by user, replaced, another accepted, comment closed, out of date), created_at, decided_at |
 
@@ -255,7 +257,7 @@ The mechanisms above need five more:
 | `CLIO_HOME_URL` | Optional second address in the home network (A15): `http://`, a private IP address and the port. Used for the `Origin` check and the cookie of the requests that arrive on port 8221 |
 | `CLIO_DATA_DIR` | Directory on the persistent volume |
 | `CLIO_PASSWORD_HASH` | Hash of the user's password (A7), made by `python -m server.hash_password` |
-| `CLIO_BACKUP_DIR` | Directory for database backups, preferably on another disk |
+| `CLIO_BACKUP_DIR` | Directory for database backups, preferably on another disk; by default `backups` in `CLIO_DATA_DIR` |
 | `CLIO_TIRO_MODEL` | Tiro's model, optional |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Tiro's authorization, see [Access](features/ACCESS.md#tiro-and-the-claude-subscription) |
 | `CLAUDE_CONFIG_DIR` | Directory for Claude's session files, on the persistent volume |
@@ -308,7 +310,9 @@ The instructions for the owner are written in v0.1 as `docs/DEPLOY.md`.
 
 Deleting a document or folder sets `deleted_at` (A9). Deleted items are hidden from the library, the list of pending proposals and all agents, and their queued runs are cancelled. Items older than 30 days are removed permanently.
 
-Once a day the service removes expired items and writes a backup to `CLIO_BACKUP_DIR` with SQLite's `VACUUM INTO`, keeping the last 14. Copying the database file while the service is running can produce a damaged copy. A backup on the same disk does not protect against losing that disk, so copying backups to another machine is part of the server setup.
+Deleting a folder marks only the folder; its contents are hidden with it. Recovering it therefore brings back everything except what had been deleted before. An item that was deleted before its folder has its own 30 days: when the folder is removed first, the item stays in the trash and returns to the top level.
+
+Once a day the service removes expired items and writes a backup to `CLIO_BACKUP_DIR` with SQLite's `VACUUM INTO`, keeping the last 14. The name of the file has the date, and a missing file of the day means that the work of the day is still to be done, also after a restart. Copying the database file while the service is running can produce a damaged copy. A backup on the same disk does not protect against losing that disk, so copying backups to another machine is part of the server setup, described in [BACKUP.md](../docs/BACKUP.md).
 
 ## Stack and repository layout
 

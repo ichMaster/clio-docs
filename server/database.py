@@ -15,7 +15,9 @@ MIGRATIONS = Path(__file__).resolve().parent / "migrations"
 
 class Database:
     def __init__(self, path: Path) -> None:
-        self.engine = create_engine(URL.create("sqlite", database=str(path)))
+        self.path = path
+        # An error would otherwise repeat the parameters of its statement: the text of a document.
+        self.engine = create_engine(URL.create("sqlite", database=str(path)), hide_parameters=True)
         event.listen(self.engine, "connect", _configure)
         event.listen(self.engine, "begin", _begin)
         self._writer = self.engine.execution_options(begin="BEGIN IMMEDIATE")
@@ -32,14 +34,41 @@ class Database:
             yield session
 
     def migrate(self) -> None:
+        """Bring the tables up to date, in one transaction.
+
+        To change a table, a migration makes a new one and drops the old. With foreign keys on, that
+        would delete every row that refers to it, so they are checked afterwards instead.
+        """
         config = Config()
         config.set_main_option("script_location", str(MIGRATIONS))
-        with self._writer.begin() as connection:
-            config.attributes["connection"] = connection
-            command.upgrade(config, "head")
+        connection = self._writer.connect()
+        try:
+            _driver(connection).execute("PRAGMA foreign_keys = OFF").close()
+            with connection.begin():
+                config.attributes["connection"] = connection
+                command.upgrade(config, "head")
+                broken = connection.exec_driver_sql("PRAGMA foreign_key_check").first()
+                if broken is not None:
+                    raise RuntimeError(f"a migration left rows of {broken[0]} without their parent")
+        finally:
+            # The connection goes back to the pool with foreign keys on again.
+            _driver(connection).execute("PRAGMA foreign_keys = ON").close()
+            connection.close()
+
+    def copy_to(self, path: Path) -> None:
+        """Write a complete copy while the service keeps running."""
+        connection = self.engine.raw_connection()
+        try:
+            connection.execute("VACUUM INTO ?", (str(path),)).close()
+        finally:
+            connection.close()
 
     def close(self) -> None:
         self.engine.dispose()
+
+
+def _driver(connection: Connection) -> Any:
+    return connection.connection.driver_connection
 
 
 def _configure(connection: Any, _record: Any) -> None:

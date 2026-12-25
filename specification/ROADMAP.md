@@ -123,13 +123,13 @@ The library with its trash, the Milkdown editor, autosave with drafts, versions,
 **DoD:**
 - [ ] D0.2.1 Opening and closing any sample document saves nothing. Editing one block changes only that block in the stored text.
 - [x] D0.2.2 The editor and the server find the same blocks in every sample document.
-- [ ] D0.2.3 A file that is imported and exported without edits is identical to the original, byte for byte.
+- [x] D0.2.3 A file that is imported and exported without edits is identical to the original, byte for byte.
 - [ ] D0.2.4 Without a connection the header shows "Not saved: no connection". After the connection returns, the text is saved and nothing is missing.
 - [ ] D0.2.5 When a document was changed on another device, saving an older text does not overwrite the newer one, and the user sees both.
 - [ ] D0.2.6 Cmd+S or Ctrl+S, leaving the document, and five minutes without typing each create one version. Without changes no version is created.
-- [ ] D0.2.7 Restoring an old version adds a new one and keeps all others.
-- [ ] D0.2.8 A folder recovered from the trash has all its documents and their versions. Items are removed after 30 days, checked with a simulated date.
-- [ ] D0.2.9 A backup is written every day without any action, and only the last 14 are kept. The service started from a backup shows the same documents.
+- [x] D0.2.7 Restoring an old version adds a new one and keeps all others.
+- [x] D0.2.8 A folder recovered from the trash has all its documents and their versions. Items are removed after 30 days, checked with a simulated date.
+- [x] D0.2.9 A backup is written every day without any action, and only the last 14 are kept. The service started from a backup shows the same documents.
 - [ ] D0.2.10 **Manual (owner):** three real documents are imported and edited, and nothing except the owner's edits has changed.
 
 **Tests:** unit — drafts and versions by the rules in A1 with a replaced clock, trash expiry, backups; contract — block numbers and unchanged Markdown on every file in `samples/`, on the server and in the interface, `409` for an out-of-date revision, the version record; browser — autosave without a connection, one document in two windows, history and restore, import and export.

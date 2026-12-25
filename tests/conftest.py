@@ -48,7 +48,7 @@ def web_dir(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
-    return Settings(PUBLIC_URL, tmp_path / "data", PASSWORD_HASH)
+    return Settings(PUBLIC_URL, tmp_path / "data", PASSWORD_HASH, tmp_path / "backups")
 
 
 @pytest.fixture

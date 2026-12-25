@@ -23,6 +23,7 @@ class Settings:
     public_url: str  # exactly what a browser sends as `Origin`
     data_dir: Path
     password_hash: str = field(repr=False)
+    backup_dir: Path
     home_url: str | None = None  # the second address, without HTTPS, in the home network
 
 
@@ -69,6 +70,7 @@ def load_settings(environment: Mapping[str, str]) -> Settings:
     names = ("CLIO_PUBLIC_URL", "CLIO_DATA_DIR", "CLIO_PASSWORD_HASH")
     values = {name: environment.get(name, "").strip() for name in names}
     home_url = environment.get("CLIO_HOME_URL", "").strip()
+    backup_dir = environment.get("CLIO_BACKUP_DIR", "").strip()
     missing = [name for name in names if not values[name]]
     if missing:
         raise ConfigError(f"not set: {', '.join(missing)}")
@@ -80,5 +82,6 @@ def load_settings(environment: Mapping[str, str]) -> Settings:
         public_url=_public_url(values["CLIO_PUBLIC_URL"]),
         data_dir=Path(values["CLIO_DATA_DIR"]),
         password_hash=values["CLIO_PASSWORD_HASH"],
+        backup_dir=Path(backup_dir) if backup_dir else Path(values["CLIO_DATA_DIR"]) / "backups",
         home_url=_home_url(home_url) if home_url else None,
     )

@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import DateTime, String, TypeDecorator
+from sqlalchemy import DateTime, ForeignKey, String, Text, TypeDecorator, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -36,3 +36,55 @@ class UserSession(Base):
     device_name: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     last_used_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class Folder(Base):
+    """A folder in the trash hides everything inside, whose own `deleted_at` stays as it was."""
+
+    __tablename__ = "folder"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("folder.id", ondelete="CASCADE"), index=True
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+
+class Document(Base):
+    __tablename__ = "document"
+    # An id is never used again: an old link or an agent must not find another document.
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    folder_id: Mapped[int | None] = mapped_column(
+        ForeignKey("folder.id", ondelete="CASCADE"), index=True
+    )
+    draft_text: Mapped[str] = mapped_column(Text)
+    draft_revision: Mapped[int]
+    # When the draft was saved; empty when the last version has the same text.
+    draft_saved_at: Mapped[datetime | None] = mapped_column(UtcDateTime, index=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+
+class Version(Base):
+    """A full copy of the text. Rows are only added, never changed."""
+
+    __tablename__ = "version"
+    __table_args__ = (
+        UniqueConstraint("document_id", "number"),
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("document.id", ondelete="CASCADE"))
+    number: Mapped[int]  # counted from 1 in each document
+    text: Mapped[str] = mapped_column(Text)
+    author_type: Mapped[str] = mapped_column(String(10))  # "user" or "agent"
+    author_name: Mapped[str | None] = mapped_column(String(100))  # of an agent
+    reason: Mapped[str] = mapped_column(String(20))
+    # For a restored text: the number of the version it was taken from.
+    restored_number: Mapped[int | None]
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)

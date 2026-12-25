@@ -90,3 +90,9 @@ def test_a_password_instead_of_its_hash_is_refused_and_not_repeated() -> None:
     with pytest.raises(ConfigError) as error:
         load_settings(VALUES | {"CLIO_PASSWORD_HASH": "my password"})
     assert "my password" not in str(error.value)
+
+
+def test_backups_go_to_the_data_folder_unless_another_is_named() -> None:
+    data_dir = Path(VALUES["CLIO_DATA_DIR"])
+    assert load_settings(VALUES).backup_dir == data_dir / "backups"
+    assert load_settings(VALUES | {"CLIO_BACKUP_DIR": "/disk"}).backup_dir == Path("/disk")
