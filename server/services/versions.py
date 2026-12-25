@@ -64,8 +64,13 @@ def add_version(
     agent_name: str | None = None,
     restored_number: int | None = None,
     proposal_id: int | None = None,
+    answered: Comment | None = None,
 ) -> Version:
-    """Put the draft into the history, unless the last version has the same text."""
+    """Put the draft into the history, unless the last version has the same text.
+
+    `answered` is the comment of the proposal that is being accepted. It is closed already, but its
+    anchor still goes with the text.
+    """
     document.draft_saved_at = None
     last = last_version(session, document.id)
     if last is not None and last.text == document.draft_text:
@@ -84,7 +89,7 @@ def add_version(
     session.add(version)
     session.flush()
     if last is not None:
-        _move_comments(session, now, last, version)
+        _move_comments(session, now, last, version, answered)
     announce_document(session, document)
     return version
 
@@ -158,21 +163,28 @@ def announce_proposal(session: Session, proposal: Proposal) -> None:
     announce(session, "proposal.changed", document_id=proposal.document_id, proposal_id=proposal.id)
 
 
-def _move_comments(session: Session, now: datetime, old: Version, new: Version) -> None:
+def _move_comments(
+    session: Session, now: datetime, old: Version, new: Version, answered: Comment | None
+) -> None:
     """The anchors of open comments follow their blocks; without its block a comment closes."""
     comments = list(
         session.scalars(
             select(Comment).where(Comment.document_id == new.document_id, Comment.state == "open")
         )
     )
+    if answered is not None and answered.anchor_version_id == old.id:
+        comments.append(answered)
     if not comments:
         return
-    places = move_anchors(old.text, new.text, {comment.block_index for comment in comments})
+    numbers = {comment.block_index for comment in comments}
+    is_accepted = new.reason == "accepted"
+    places = move_anchors(old.text, new.text, numbers, is_accepted=is_accepted)
     texts = block_texts(new.text)
     for comment in comments:
         place = places[comment.block_index]
         if place is None:
-            close_comment(session, now, comment, "block_deleted")
+            if comment is not answered:
+                close_comment(session, now, comment, "block_deleted")
         else:
             comment.block_index = place
             comment.block_text = texts[place - 1]

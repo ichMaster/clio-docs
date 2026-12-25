@@ -129,6 +129,7 @@ When a new version is created, the server compares the blocks of the old and new
 | Edited | The anchor stays on the edited block |
 | Split into several | The anchor goes to the first part |
 | Merged into another block | The anchor goes to the merged block |
+| Written anew by an accepted proposal, for example in another language | The anchor stays on the block in its place |
 | Deleted | The comment closes |
 
 `move_anchors` in `server/services/anchors.py` does this for every new version, whether the user edited the text, accepted a proposal or restored an old version. Blocks with the same text are found first. What remains between them is compared by the sequences of three characters that two blocks have in common, so an ending or a corrected letter counts little. A split is recognised first: the old block goes on from the end of one new block to the beginning of the next, also when the split is inside a word.
@@ -151,7 +152,9 @@ The comparison must decide whether a block was edited or was deleted and replace
 
 A comment that closes although it is needed is found again among the closed ones; a comment on the wrong text is not noticed. So neither side was given up for the other. The user can reopen a closed comment. If its block no longer exists, the user chooses another one.
 
-Closed comments keep the anchor of the moment when they were closed. Their place in the current text is calculated when they are shown or reopened.
+An accepted proposal needs no such comparison when one block, or as many as before, stand between the same neighbours: the new text is the old block, even if the two have nothing in common.
+
+Closed comments keep the anchor of the moment when they were closed; for an accepted proposal, that is the version it created. Their place in the current text is calculated when they are shown or reopened.
 
 Numbers from the user's editor come with the text of the block. If the server counts differently, the comment goes to the block with this text that is nearest to the number, and without such a block it is refused.
 
@@ -175,7 +178,7 @@ Several comments are often open at once, so accepting one proposal makes the oth
 - Other numbers in a list and other spaces in a table are not a change of a unit. They are taken over only where the current text still has the old ones.
 - The merged text is parsed again. If units would join there, for example a new paragraph after an unclosed code fence, the proposal is out of date.
 
-Acceptance runs in one transaction: merge, mark the proposal accepted, reject the other pending proposals for the same comment and close the comment, save the draft as a version, update the draft, create the version with the agent as author and move the other anchors. If the text changed after the user opened the diff, the server answers `409` and the interface shows the updated diff, so the user never accepts text they have not seen. The request names only `draft_revision`: the text of a proposal never changes, so the two determine the result. If the text already has all changes of the proposal, accepting it closes the comment and creates no version.
+Acceptance runs in one transaction: merge, mark the proposal accepted, reject the other pending proposals for the same comment and close the comment, save the draft as a version, update the draft, create the version with the agent as author and move the anchors. If the text changed after the user opened the diff, the server answers `409` and the interface shows the updated diff, so the user never accepts text they have not seen. The request names only `draft_revision`: the text of a proposal never changes, so the two determine the result. If the text already has all changes of the proposal, accepting it closes the comment and creates no version.
 
 ## Several agents on one comment
 

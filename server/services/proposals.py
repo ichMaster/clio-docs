@@ -193,7 +193,7 @@ class Proposals:
             comment = session.get(Comment, proposal.comment_id) if proposal.comment_id else None
             if comment is not None and comment.state == "open":
                 close_comment(session, now, comment, "accepted")
-            add_version(session, now, document, "before_acceptance")
+            add_version(session, now, document, "before_acceptance", answered=comment)
             if seen.merged != document.draft_text:
                 change_draft(session, document, seen.merged)
                 add_version(
@@ -203,6 +203,7 @@ class Proposals:
                     "accepted",
                     agent_name=proposal.agent_name,
                     proposal_id=proposal.id,
+                    answered=comment,
                 )
             return document_state(session, document)
 

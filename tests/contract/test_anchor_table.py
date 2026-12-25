@@ -11,6 +11,7 @@ LONG = (
 )
 TEXT = f"# Plan\n\nIntroduction to the plan.\n\n{LONG}\n\n- milk\n- bread\n\nThe end of the plan.\n"
 COMMENTED = 3
+ANOTHER = "Now something entirely different."
 
 TABLE = {
     "unchanged": (TEXT.replace("Introduction to", "A few words about"), LONG),
@@ -29,7 +30,7 @@ TABLE = {
         f"Introduction to the plan. {LONG}",
     ),
     "deleted": (TEXT.replace(f"{LONG}\n\n", ""), None),
-    "replaced by another block": (TEXT.replace(LONG, "Now something entirely different."), None),
+    "replaced by another block": (TEXT.replace(LONG, ANOTHER), None),
 }
 
 
@@ -62,6 +63,8 @@ def test_d0_3_1_the_anchor_follows_its_block(
     services: Services, way: object, new: str, block: str | None
 ) -> None:
     document, comment = way(services, new)
+    if way is accepted_proposal and ANOTHER in new:
+        block = ANOTHER  # an accepted proposal can write a block anew
 
     assert services.texts.get(document).text.strip() == new.strip()
     item = services.item(document, comment)

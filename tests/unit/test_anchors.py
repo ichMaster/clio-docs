@@ -140,6 +140,22 @@ def test_a_number_outside_the_text_has_no_block() -> None:
     assert move_anchors(ALL, ALL, [0, 5]) == {0: None, 5: None}
 
 
+def test_what_an_accepted_proposal_wrote_anew_is_the_same_block() -> None:
+    def moved(new_text: str, *numbers: int) -> list[int | None]:
+        return list(move_anchors(ALL, new_text, numbers, is_accepted=True).values())
+
+    assert moved(ALL.replace(AIM, UKRAINIAN), 2, 3) == [2, 3]
+    assert moved(ALL.replace(AIM, f"{UKRAINIAN}\n\nІ ще один абзац."), 2, 3) == [2, 4]
+    both = ALL.replace(AIM, UKRAINIAN).replace(RISK, "Найбільший ризик несе редактор.")
+    assert moved(both, 2, 3) == [2, 3]
+    assert moved(ALL.replace(f"{AIM}\n\n", ""), 2) == [None]
+    # The first block is deleted, the second one is edited, and a new one follows.
+    edited = RISK.replace("largest", "biggest")
+    assert moved(ALL.replace(f"{AIM}\n\n{RISK}", f"{edited}\n\n{UKRAINIAN}"), 2, 3) == [None, 2]
+    # One text for two blocks: nothing says to which of them it belongs.
+    assert moved(ALL.replace(f"{AIM}\n\n{RISK}", UKRAINIAN), 2, 3) == [None, None]
+
+
 def test_many_similar_blocks_that_all_changed_are_compared_quickly() -> None:
     old = [
         f"The meeting about topic number {i} was held on day {i % 30} by the team of the project"

@@ -41,8 +41,14 @@ def block_texts(text: str) -> list[str]:
     return [text[block.start : block.end].replace("\r\n", "\n") for block in blocks_of(text)]
 
 
-def move_anchors(old_text: str, new_text: str, numbers: Iterable[int]) -> dict[int, int | None]:
-    """The new number of each block, or `None` for a block that was deleted. Counted from 1."""
+def move_anchors(
+    old_text: str, new_text: str, numbers: Iterable[int], *, is_accepted: bool = False
+) -> dict[int, int | None]:
+    """The new number of each block, or `None` for a block that was deleted. Counted from 1.
+
+    An accepted proposal can write a block anew, for example in another language. Then the new text
+    stands in the place of the old one, and the two need nothing in common.
+    """
     old, new = block_texts(old_text), block_texts(new_text)
     places, old_gaps, new_gaps = _unchanged(old, new)
     taken = set(places.values())
@@ -58,6 +64,8 @@ def move_anchors(old_text: str, new_text: str, numbers: Iterable[int]) -> dict[i
         found = places.get(place)
         if found is None and 0 <= place < len(old):
             found = search.find(place)
+            if found is None and is_accepted:
+                found = search.in_its_place(place)
         result[number] = None if found is None else found + 1
     return result
 
@@ -116,6 +124,18 @@ class _Search:
             return parts[0]
         found = self._best(place, near, IN_PLACE)
         return self._best(place, far, MOVED) if found is None else found
+
+    def in_its_place(self, place: int) -> int | None:
+        """The new block where this one was, if it is certain which one that is."""
+        gap = self._old_gaps[place]
+        gone = self._in_gap[gap]
+        come = [j for j, new_gap in self._new_gaps.items() if new_gap == gap]
+        if not come or len(gone) not in (1, len(come)):
+            return None
+        there = come[gone.index(place)]
+        origin = self._origin(there, _likeness)
+        is_other = origin and origin[0] >= IN_PLACE and origin[1] is not self._old[place]
+        return None if is_other else there
 
     def _parts(self, place: int, candidates: list[int]) -> list[int]:
         """The new blocks that were split off this one. Each has a part of it that no other has."""

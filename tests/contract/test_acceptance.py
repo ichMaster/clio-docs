@@ -236,6 +236,27 @@ def test_a_rejected_proposal_leaves_the_comment_open(services: Services, documen
     assert services.texts.get(document).text == TEXT
 
 
+@pytest.mark.parametrize("text", ["Перший абзац.", "Перший абзац.\n\nІ ще один."])
+def test_the_comments_stay_on_a_block_that_the_proposal_wrote_anew(
+    services: Services, document: int, text: str
+) -> None:
+    comment, neighbour = services.comment(document, 2), services.comment(document, 2, "And?")
+    proposal = services.propose(document, Change("replace", 2, text), comment_id=comment)
+    # The text before the acceptance is another version, with another number for the block.
+    services.texts.save_draft(document, TEXT.replace("# Plan", "# Plan\n\nNew."), 1)
+    services.accept(proposal)
+    item = services.item(document, comment)
+    assert (item.block_index, item.block_text, item.close_reason) == (
+        3,
+        "Перший абзац.",
+        "accepted",
+    )
+    other = services.item(document, neighbour)
+    assert (other.block_index, other.block_text, other.state) == (3, "Перший абзац.", "open")
+    services.comments.reopen(comment, None)
+    assert services.item(document, comment).block_index == 3
+
+
 def test_accepting_the_removal_of_the_block_closes_the_comment_as_accepted(
     services: Services, document: int
 ) -> None:
