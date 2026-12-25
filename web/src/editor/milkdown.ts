@@ -12,6 +12,7 @@ import { history } from '@milkdown/kit/plugin/history';
 import { trailing } from '@milkdown/kit/plugin/trailing';
 import { commonmark, remarkPreserveEmptyLinePlugin } from '@milkdown/kit/preset/commonmark';
 import { gfm, remarkGFMPlugin } from '@milkdown/kit/preset/gfm';
+import type { Nodes } from 'mdast';
 
 import { frontMatterCheck } from './frontMatter';
 
@@ -34,6 +35,18 @@ function asTyped(text: string, { before, after }: { before: string; after: strin
   );
 }
 
+/**
+ * An empty line between a paragraph and a list that begins with an empty item. Without it the mark
+ * of the item belongs to the paragraph, or makes a heading of it.
+ */
+const beforeEmptyItem = (left: Nodes, right: Nodes): number | undefined => {
+  if (left.type !== 'paragraph' || right.type !== 'list') return undefined;
+  const isEmpty = right.children[0]?.children.every(
+    (child) => child.type === 'paragraph' && child.children.length === 0,
+  );
+  return isEmpty ? 1 : undefined;
+};
+
 /** Milkdown with the settings that keep Markdown as it was typed (ARCHITECTURE.md). */
 export function milkdown(root: HTMLElement, text: string, plugins: MilkdownPlugin[] = []): Editor {
   return (
@@ -44,6 +57,7 @@ export function milkdown(root: HTMLElement, text: string, plugins: MilkdownPlugi
         ctx.set(remarkGFMPlugin.options.key, { tablePipeAlign: false });
         ctx.update(remarkStringifyOptionsCtx, (options) => ({
           ...options,
+          join: [...(options.join ?? []), beforeEmptyItem],
           handlers: {
             ...options.handlers,
             text: (node, _parent, state, info) => asTyped(state.safe(node.value, info), info),

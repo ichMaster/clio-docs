@@ -67,6 +67,21 @@ describe('D0.2.1 an edited block changes as little as possible', () => {
     expect(await edited(text, replace('line', 'row'))).toBe(text.replace('line', 'row'));
   });
 
+  test('an empty item inside another one does not make a heading of it', async () => {
+    const text = '- a\n- b\n  - c\n- d\n';
+    const stored = await edited(text, (tr) => tr.delete(find(tr, 'c'), find(tr, 'c') + 1));
+    expect(stored).toBe('- a\n- b\n\n  -\n- d\n');
+    // The items are the same when the text is opened again, the empty one included.
+    const opened = await milkdown(document.createElement('div'), stored).create();
+    const items: string[] = [];
+    opened.ctx.get(editorViewCtx).state.doc.descendants((node) => {
+      if (node.type.name === 'paragraph') items.push(node.textContent);
+      if (node.type.name === 'heading') throw new Error('a heading');
+    });
+    await opened.destroy();
+    expect(items).toEqual(['a', 'b', '', 'd']);
+  });
+
   test('the marks of a paragraph stay as typed', async () => {
     const text = 'A *word*, __another__ and\na [[document]] & a [link][1].\n\n[1]: /x\n';
     expect(await edited(text, replace('another', 'one more'))).toBe(
