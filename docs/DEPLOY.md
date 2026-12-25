@@ -1,8 +1,8 @@
 # Deployment
 
-Clio Docs runs as one Docker container on a Linux server. Tailscale Serve on the same server accepts HTTPS and passes the requests to the container, so only devices in your Tailscale network can open the service. The design is described in [ARCHITECTURE.md](../specification/ARCHITECTURE.md#deployment).
+Clio Docs runs as one Docker container on a Linux server. Tailscale Serve on the same server accepts HTTPS and passes the requests to the container, so devices in your Tailscale network can open the service from anywhere. If you want, devices in your home network can also open it by the server's IP address, without Tailscale. The design is described in [ARCHITECTURE.md](../specification/ARCHITECTURE.md#deployment).
 
-In the examples, replace `server.example.ts.net` with the server's name in Tailscale.
+In the examples, replace `server.example.ts.net` with the server's name in Tailscale, and `192.168.1.10` with its IP address in the home network.
 
 ## What is where
 
@@ -11,6 +11,7 @@ In the examples, replace `server.example.ts.net` with the server's name in Tails
 | GitHub container registry, `ghcr.io/ichmaster/clio-docs` | The images: `sha-<commit>` for the last commit of every push to `main`, `vA.B.C` for every release |
 | Your computer, this repository | `deploy/deploy.sh`, and `deploy/.server` with the SSH name of the server (git ignores it) |
 | Server, `~/clio-docs/clio.env` | The configuration and the secrets. You write it; no script reads or copies it |
+| Server, `~/clio-docs/compose.override.yaml` | Optional: the address in the home network. You write it |
 | Server, `~/clio-docs/data/` | The library: the SQLite file |
 | Server, `~/clio-docs/compose.yaml`, `.env` and `working-tags` | Written by the script: the container, the tag of the image that was started, and the last two tags that worked |
 
@@ -60,7 +61,30 @@ You need Docker with the compose plugin and Tailscale on the server, and an SSH 
 
    The last line must be `deploy: OK: … runs and /health answers`.
 
-5. **Check.** Connect the computer and the phone to Tailscale, open `https://server.example.ts.net:8220` on both and sign in.
+5. **Check.** Connect the phone to Tailscale, open `https://server.example.ts.net:8220` and sign in. Do the same on the computer, or open its address in the home network.
+
+## The address in the home network
+
+With this address, a computer at home opens Clio Docs without Tailscale. The connection is not encrypted, so another device in the home network could read the password and the documents on their way. Do not use it in a network that you share with people you do not trust, and do not forward the port on the router.
+
+1. The server needs a fixed IP address in the home network, usually a DHCP reservation on the router.
+
+2. On the server, write `~/clio-docs/compose.override.yaml` with that address in both lines:
+
+   ```yaml
+   services:
+     clio:
+       environment:
+         CLIO_HOME_URL: http://192.168.1.10:8220
+       ports:
+         - "192.168.1.10:8220:8221"
+   ```
+
+   The container has a port of its own for this address, 8221. Do not publish its port 8220 there: that one trusts what the reverse proxy says about the device.
+
+3. Run `deploy/deploy.sh` again, or `cd ~/clio-docs && docker compose up --detach` on the server.
+
+Each address has its own sign-in, and both show the same library. To close the address, delete the file and repeat the last step.
 
 ## Update
 
@@ -90,7 +114,8 @@ Devices that are signed in stay signed in. To sign them out, use "Sign out on al
 | --- | --- |
 | The browser does not find the address | Check that Tailscale is connected on this device, and that `tailscale serve status` on the server lists port 8220 |
 | `502` from the address | The container does not run. On the server: `cd ~/clio-docs && docker compose ps && docker compose logs --tail 50` |
-| "The request was refused. Open Clio Docs at its usual address and try again." | `CLIO_PUBLIC_URL` in `clio.env` differs from the address in the browser. Correct it and run `docker compose up --detach` |
-| The log says `Configuration: …` | The named variable in `clio.env` is missing or wrong |
+| The address in the home network does not answer, the other one does | Compare the address in `compose.override.yaml` with the server's current one (`hostname -I`), and check that the lines name port 8221 as above |
+| "The request was refused. Open Clio Docs at its usual address and try again." | `CLIO_PUBLIC_URL` in `clio.env`, or `CLIO_HOME_URL` in `compose.override.yaml`, differs from the address in the browser. Correct it and run `docker compose up --detach` |
+| The log says `Configuration: …` | The named variable in `clio.env` or `compose.override.yaml` is missing or wrong |
 | The log says `unable to open database file` | `~/clio-docs/data` does not belong to the user with the id 1000 |
 | "Too many wrong passwords" and you cannot wait | `docker compose restart` on the server resets the delay |

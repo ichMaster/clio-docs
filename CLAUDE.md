@@ -10,13 +10,13 @@ The specification is the source of truth. Read it before writing code:
 
 - [specification/MISSION.md](specification/MISSION.md) — the problem, principles, what the prototype has to prove, non-goals, glossary.
 - [specification/ARCHITECTURE.md](specification/ARCHITECTURE.md) — components, mechanisms, contracts, data model, configuration, security, deployment, repository layout, testing and CI.
-- [specification/ROADMAP.md](specification/ROADMAP.md) — version v0 as phases v0.1 to v0.7, each with Goal/Tasks/DoD/Tests; progress; the owner's decisions A1 to A14.
+- [specification/ROADMAP.md](specification/ROADMAP.md) — version v0 as phases v0.1 to v0.7, each with Goal/Tasks/DoD/Tests; progress; the owner's decisions A1 to A15.
 - [specification/features/UX.md](specification/features/UX.md) — screens, use cases UC-1 to UC-12, comment and proposal states.
 - [specification/features/ACCESS.md](specification/features/ACCESS.md) — permissions, authentication, REST endpoints, events, MCP tools.
 - [specification/features/clio-docs-concept-en.md](specification/features/clio-docs-concept-en.md) — the author's concept. If another file contradicts it, the concept is right, except where ROADMAP.md §Decisions records a later decision.
 - `specification/roadmap/implementation/vA.B.md` — one file per phase, written by the skills: the plan, the owner's decisions and the review findings.
 
-The decisions A1 to A14 settle points the concept leaves open. When one changes, update every file listed in its row.
+The decisions A1 to A15 settle points the concept leaves open. When one changes, update every file listed in its row.
 
 ## What the project is
 

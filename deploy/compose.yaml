@@ -1,6 +1,7 @@
 # Clio Docs on the server. deploy/deploy.sh copies this file to ~/clio-docs/ and starts it.
 # Next to it are: .env with the image tag, written by the script; clio.env with the configuration and
-# the secrets, written by the owner (see .env.example); data/ with the library.
+# the secrets, written by the owner (see .env.example); data/ with the library. The owner can add
+# compose.override.yaml, which opens the address in the home network (docs/DEPLOY.md).
 name: clio-docs
 
 services:

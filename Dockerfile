@@ -21,8 +21,9 @@ COPY --from=web /web/dist web/dist
 RUN useradd --uid 1000 --user-group --create-home clio && mkdir /data && chown 1000:1000 /data
 USER 1000:1000
 VOLUME /data
-EXPOSE 8220
+EXPOSE 8220 8221
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8220/health', timeout=4)"]
-# The port must be published only on the server's 127.0.0.1, where the reverse proxy connects.
+# Port 8220 must be published only on the server's 127.0.0.1, where the reverse proxy connects.
+# Port 8221 is open only with CLIO_HOME_URL and may be published in the home network.
 CMD ["python", "-m", "server", "--host", "0.0.0.0", "--port", "8220", "--behind-proxy"]

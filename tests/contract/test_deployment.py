@@ -1,11 +1,14 @@
 """What the deployment promises in ARCHITECTURE.md §Deployment and §Configuration and secrets."""
 
+import ipaddress
 import re
 import subprocess
 from pathlib import Path
 
 import pytest
 import yaml
+
+from server.config import HOME_PORT
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -18,6 +21,17 @@ def test_the_port_is_open_only_on_the_server_itself() -> None:
     service = yaml.safe_load(read("deploy/compose.yaml"))["services"]["clio"]
     assert service["ports"] == ["127.0.0.1:${CLIO_PORT:-8220}:8220"]
     assert "network_mode" not in service
+
+
+def test_d0_1_10_the_guide_publishes_the_home_port_only_in_the_home_network() -> None:
+    example = re.search(r"```yaml\n(.*?)```", read("docs/DEPLOY.md"), re.S)
+    assert example
+    service = yaml.safe_load(example[1])["services"]["clio"]
+    host, port, inside = service["ports"][0].split(":")
+    assert ipaddress.ip_address(host).is_private
+    assert service["environment"] == {"CLIO_HOME_URL": f"http://{host}:{port}"}
+    # Another port than the one that trusts the headers of the reverse proxy.
+    assert int(inside) == HOME_PORT != 8220
 
 
 def test_the_image_never_comes_from_a_tag_nobody_chose() -> None:

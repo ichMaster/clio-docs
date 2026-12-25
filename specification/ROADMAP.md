@@ -65,9 +65,9 @@ Stand up the repository, the gates and CI before the first feature, then the sma
 
 **Specification:** UX.md: [Language](features/UX.md#language), [UC-1](features/UX.md#uc-1-sign-in); ARCHITECTURE.md: [Configuration and secrets](ARCHITECTURE.md#configuration-and-secrets), [Deployment](ARCHITECTURE.md#deployment), [Testing and CI](ARCHITECTURE.md#testing-and-ci), [Stack and repository layout](ARCHITECTURE.md#stack-and-repository-layout); ACCESS.md: [User session](features/ACCESS.md#user-session), [Web pages](features/ACCESS.md#web-pages), [Session](features/ACCESS.md#session), [Errors](features/ACCESS.md#errors), [Other protection](features/ACCESS.md#other-protection).
 
-**Decisions:** [A7, A11](#decisions-the-owner-2026-12-24).
+**Decisions:** [A7, A11, A15](#decisions-the-owner-2026-12-24).
 
-**Needed from the owner:** consent to deploy to the server, one Tailscale Serve command there, and the way the owner's computer reaches the service.
+**Needed from the owner:** consent to deploy to the server, the password, and one Tailscale Serve command there.
 
 **Tasks:**
 - Create `server/`, `web/` and `samples/` with pinned dependency versions.
@@ -79,7 +79,7 @@ Stand up the repository, the gates and CI before the first feature, then the sma
 - Add the `Origin` check, the `Content-Security-Policy` header and error codes, and switch off `/docs`, `/redoc` and `/openapi.json` in production.
 - Build the sign-in page, an empty library page, and Settings with signed-in devices.
 - Prepare the Docker image and its publication, `.env.example`, the deployment script and the instructions in `docs/DEPLOY.md`.
-- Deploy behind Tailscale Serve, as described in [Deployment](ARCHITECTURE.md#deployment).
+- Deploy behind Tailscale Serve and open the address in the home network, as described in [Deployment](ARCHITECTURE.md#deployment).
 
 **DoD:**
 - [x] D0.1.1 The container starts with only the variables listed in [ARCHITECTURE.md](ARCHITECTURE.md#configuration-and-secrets), and `/health` answers.
@@ -90,7 +90,8 @@ Stand up the repository, the gates and CI before the first feature, then the sma
 - [x] D0.1.6 All interface texts and dates are in English, also in a browser set to Ukrainian.
 - [x] D0.1.7 All commands in `CLAUDE.md` §Gates succeed on a fresh copy of the repository.
 - [x] D0.1.8 GitHub Actions runs all checks on every push. The run fails when a test fails and when a ticked DoD item has no test; both are tried on a separate branch.
-- [ ] D0.1.9 **Manual (owner):** the deployed service opens over HTTPS on a computer and on a phone and accepts the password.
+- [ ] D0.1.9 **Manual (owner):** the deployed service opens on a phone over HTTPS and on a computer at either address, and accepts the password.
+- [x] D0.1.10 At the address in the home network the password opens the library without HTTPS. Each address accepts only its own `Origin` and cookie, and a device in the home network cannot avoid the wait after wrong passwords with `X-Forwarded-For`.
 
 **Tests:** unit — password check, the growing delay, session expiry with a replaced clock; contract — every `/api/*` address without a session, `Origin`, error codes; browser — sign-in, sign-out of another device, texts and dates in a browser set to Ukrainian; CI — the Docker image starts and `/health` answers.
 
@@ -310,7 +311,7 @@ The contracts are described in [ARCHITECTURE.md](ARCHITECTURE.md#contracts).
 
 ## Decisions (the owner, 2026-12-24)
 
-The [concept](features/clio-docs-concept-en.md) does not specify the points below. The owner confirmed all of them on 2026-12-24. If a decision changes, the documents in the last column change with it.
+The [concept](features/clio-docs-concept-en.md) does not specify the points below. The owner confirmed them on 2026-12-24, and later ones on the date in their row. If a decision changes, the documents in the last column change with it.
 
 | ID | Decision | Why | Affects |
 | --- | --- | --- | --- |
@@ -328,6 +329,7 @@ The [concept](features/clio-docs-concept-en.md) does not specify the points belo
 | A12 | Tiro uses `claude-opus-5-6`, replies in the language of the comment, and has limits of 5 minutes for a comment, 10 for a chat message, and 20 turns | Starting values, to be adjusted in v0.4 | UX, ARCHITECTURE |
 | A13 | Markdown files can be imported and exported by hand | The trial needs the owner's existing documents. This is a one-time copy, not the synchronization that the concept postpones | UX, ACCESS |
 | A14 | Changes are shown in formatted text, with a switch to Markdown. On a computer they are marked inside the document, on a phone they are on a separate page | Tables in Markdown are hard to read, especially on a phone. Review inside the document is the owner's choice; a phone has no room for the text and the comment side by side | UX, ARCHITECTURE |
+| A15 | The service has two addresses: over HTTPS in the Tailscale network, and optionally over HTTP in the home network by the server's IP address (2026-12-25) | The owner opens the other services on this server by IP address, also from a computer without Tailscale | ARCHITECTURE, ACCESS |
 
 ## Deferred
 

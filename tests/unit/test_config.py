@@ -16,7 +16,6 @@ def test_the_settings_are_read_from_the_environment() -> None:
     settings = load_settings(VALUES)
     assert settings.public_url == "https://docs.example.com:8220"
     assert settings.data_dir == Path("/data")
-    assert settings.is_https
     assert PASSWORD_HASH not in repr(settings)
 
 
@@ -47,6 +46,39 @@ def test_the_address_is_written_as_a_browser_writes_the_origin(value: str, origi
 def test_a_wrong_address_is_refused(value: str) -> None:
     with pytest.raises(ConfigError, match="CLIO_PUBLIC_URL"):
         load_settings(VALUES | {"CLIO_PUBLIC_URL": value})
+
+
+def test_the_home_address_is_optional() -> None:
+    assert load_settings(VALUES).home_url is None
+    assert load_settings(VALUES | {"CLIO_HOME_URL": " "}).home_url is None
+
+
+@pytest.mark.parametrize(
+    ("value", "origin"),
+    [
+        ("http://192.168.1.10:8220/", "http://192.168.1.10:8220"),
+        ("http://10.0.0.5:80", "http://10.0.0.5"),
+        ("http://127.0.0.1:8221", "http://127.0.0.1:8221"),
+    ],
+)
+def test_the_home_address_is_an_address_of_the_home_network(value: str, origin: str) -> None:
+    assert load_settings(VALUES | {"CLIO_HOME_URL": value}).home_url == origin
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "http://8.8.8.8:8220",
+        "http://0.0.0.0:8220",
+        "http://docs.example.com:8220",
+        "https://192.168.1.10:8220",
+        "http://192.168.1.10:8220/library",
+        "192.168.1.10:8220",
+    ],
+)
+def test_a_wrong_home_address_is_refused(value: str) -> None:
+    with pytest.raises(ConfigError, match="CLIO_HOME_URL"):
+        load_settings(VALUES | {"CLIO_HOME_URL": value})
 
 
 def test_all_missing_variables_are_named() -> None:

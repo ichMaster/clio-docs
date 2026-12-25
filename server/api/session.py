@@ -1,11 +1,13 @@
-"""REST addresses for signing in and for the signed-in devices (ACCESS.md §Session)."""
+"""REST addresses for signing in and for the signed-in devices (ACCESS.md §Session).
+
+`request.state.session_id` and `request.state.cookie` are set by server/api/guard.py.
+"""
 
 from datetime import datetime
 
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
-from server.api.cookie import SessionCookie
 from server.errors import ApiError
 from server.services.devices import device_name
 from server.services.sessions import Sessions
@@ -28,7 +30,7 @@ class DeviceResponse(BaseModel):
     current: bool
 
 
-def session_router(sign_in: SignIn, sessions: Sessions, cookie: SessionCookie) -> APIRouter:
+def session_router(sign_in: SignIn, sessions: Sessions) -> APIRouter:
     router = APIRouter(prefix="/api")
 
     @router.post("/login", status_code=204)
@@ -41,17 +43,17 @@ def session_router(sign_in: SignIn, sessions: Sessions, cookie: SessionCookie) -
         except WrongPassword:
             raise ApiError(401, "wrong_password") from None
         token = sessions.create(device_name(request.headers.get("user-agent", "")))
-        cookie.set(response, token)
+        request.state.cookie.set(response, token)
 
     @router.post("/logout", status_code=204)
     def logout(request: Request, response: Response) -> None:
         sessions.end(request.state.session_id)
-        cookie.clear(response)
+        request.state.cookie.clear(response)
 
     @router.post("/logout-all", status_code=204)
-    def logout_all(response: Response) -> None:
+    def logout_all(request: Request, response: Response) -> None:
         sessions.end_all()
-        cookie.clear(response)
+        request.state.cookie.clear(response)
 
     @router.get("/session")
     def current_session() -> SessionResponse:
@@ -76,6 +78,6 @@ def session_router(sign_in: SignIn, sessions: Sessions, cookie: SessionCookie) -
         if not sessions.end(session_id):
             raise ApiError(404, "not_found")
         if session_id == request.state.session_id:
-            cookie.clear(response)
+            request.state.cookie.clear(response)
 
     return router

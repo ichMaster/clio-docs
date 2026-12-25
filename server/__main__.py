@@ -1,24 +1,30 @@
-"""Start the service: `python -m server [--host 127.0.0.1] [--port 8220] [--behind-proxy]`."""
+"""Start the service: `python -m server [--host 127.0.0.1] [--port 8220] [--behind-proxy]`.
+
+With `CLIO_HOME_URL`, it listens on a second port as well, 8221.
+"""
 
 import argparse
+import contextlib
 import os
 import sys
 
 import uvicorn
 
 from server.app import WEB_DIR, create_app
-from server.config import ConfigError, load_settings
+from server.config import HOME_PORT, ConfigError, load_settings
+from server.listening import ProxyHeaders, open_port
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m server", description="Clio Docs")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8220)
+    parser.add_argument("--home-port", type=int, default=HOME_PORT)
     parser.add_argument(
         "--behind-proxy",
         action="store_true",
         help="take the client's address from X-Forwarded-For; only when nothing but the reverse "
-        "proxy can reach the port",
+        "proxy can reach the port. It does not apply to the home port",
     )
     args = parser.parse_args()
     if not (WEB_DIR / "index.html").is_file():
@@ -27,15 +33,20 @@ def main() -> None:
         settings = load_settings(os.environ)
     except ConfigError as error:
         sys.exit(f"Configuration: {error}")
-    uvicorn.run(
-        create_app(settings),
-        host=args.host,
-        port=args.port,
-        workers=1,  # the agent queue and the event stream keep their state in this process
-        server_header=False,
-        proxy_headers=args.behind_proxy,
-        forwarded_allow_ips="*" if args.behind_proxy else None,
+    app = create_app(settings, WEB_DIR, home_port=args.home_port)
+    ports = [args.port, args.home_port] if settings.home_url else [args.port]
+    server = uvicorn.Server(
+        uvicorn.Config(
+            ProxyHeaders(app, args.port) if args.behind_proxy else app,
+            workers=1,  # the agent queue and the event stream keep their state in this process
+            server_header=False,
+            proxy_headers=False,  # uvicorn would trust the headers on both ports
+        )
     )
+    with contextlib.suppress(KeyboardInterrupt):
+        server.run(sockets=[open_port(args.host, port) for port in ports])
+    if not server.started:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

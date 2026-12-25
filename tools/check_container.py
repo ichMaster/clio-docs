@@ -22,6 +22,15 @@ IMAGE = "ghcr.io/ichmaster/clio-docs"
 TAG = "check"
 PASSWORD = "a password for this check"
 PUBLIC_URL = "https://docs.example.com:8220"
+HOME_URL = "http://192.168.1.10:8220"
+# As in docs/DEPLOY.md, but on a free port of this computer.
+OVERRIDE = f"""services:
+  clio:
+    environment:
+      CLIO_HOME_URL: {HOME_URL}
+    ports:
+      - "127.0.0.1:0:8221"
+"""
 
 
 class Container:
@@ -30,6 +39,7 @@ class Container:
         # Port 0: the system picks a free one.
         self._environment = os.environ | {"CLIO_IMAGE_TAG": TAG, "CLIO_PORT": "0"}
         self.address = ""
+        self.home_address = ""
 
     def compose(self, *arguments: str) -> str:
         command = ["docker", "compose", "--project-name", f"clio-docs-check-{os.getpid()}"]
@@ -47,6 +57,7 @@ class Container:
         for _ in range(60):
             try:
                 self.address = "http://" + self.compose("port", "clio", "8220").strip()
+                self.home_address = "http://" + self.compose("port", "clio", "8221").strip()
                 if self.request("GET", "/health")[1] == {"status": "ok"}:
                     return
             except (OSError, subprocess.CalledProcessError):
@@ -56,13 +67,17 @@ class Container:
         sys.exit("check_container: /health does not answer")
 
     def request(
-        self, method: str, path: str, body: object = None, cookie: str = ""
+        self, method: str, path: str, body: object = None, cookie: str = "", home: bool = False
     ) -> tuple[int, object, str]:
         request = urllib.request.Request(
-            self.address + path,
+            (self.home_address if home else self.address) + path,
             method=method,
             data=None if body is None else json.dumps(body).encode(),
-            headers={"Origin": PUBLIC_URL, "Content-Type": "application/json", "Cookie": cookie},
+            headers={
+                "Origin": HOME_URL if home else PUBLIC_URL,
+                "Content-Type": "application/json",
+                "Cookie": cookie,
+            },
         )
         try:
             with urllib.request.urlopen(request, timeout=10) as response:
@@ -84,6 +99,7 @@ def main(image: str) -> None:
     with tempfile.TemporaryDirectory() as name:
         folder = Path(name)
         shutil.copy(ROOT / "deploy" / "compose.yaml", folder)
+        (folder / "compose.override.yaml").write_text(OVERRIDE)
         (folder / "data").mkdir()
         (folder / "data").chmod(0o777)  # the user of this check need not have the id 1000
         password_hash = subprocess.run(
@@ -111,6 +127,11 @@ def main(image: str) -> None:
             print("check_container: D0.1.1 the container starts and /health answers: ok")
             status, _, cookie = container.request("POST", "/api/login", {"password": PASSWORD})
             expect("signing in", status, 204)
+            status, _, home_cookie = container.request(
+                "POST", "/api/login", {"password": PASSWORD}, home=True
+            )
+            expect("D0.1.10 signing in at the home address", status, 204)
+            expect("the cookie of the home address", home_cookie.split("=")[0], "clio_session")
             for how in (["restart"], ["up", "--detach", "--force-recreate"]):
                 container.compose(*how)
                 container.wait()

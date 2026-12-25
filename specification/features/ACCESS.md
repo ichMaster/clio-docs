@@ -34,10 +34,11 @@ An agent token is not accepted on `/api/*`, and a session cookie is not accepted
 ### User session
 
 - There is one password (A7). Only its hash is stored, in `CLIO_PASSWORD_HASH`.
-- The cookie `__Host-clio_session` holds a random value; the database stores its hash together with the device. It is `HttpOnly`, `Secure` and `SameSite=Lax`, and the session expires after 30 days without use. The time of the last use is written at most once a minute, and the cookie is renewed with it. When `CLIO_PUBLIC_URL` is an `http://` address of the same computer, for development and tests, the cookie is named `clio_session` and is not `Secure`.
+- The cookie `__Host-clio_session` holds a random value; the database stores its hash together with the device. It is `HttpOnly`, `Secure` and `SameSite=Lax`, and the session expires after 30 days without use. The time of the last use is written at most once a minute, and the cookie is renewed with it. At an address without HTTPS the cookie is named `clio_session` and is not `Secure`, because browsers would refuse it otherwise. That is `CLIO_HOME_URL` (A15), and `CLIO_PUBLIC_URL` on the same computer for development and tests.
 - The user can end one session or all of them, for example after losing a phone. An ended session stops working on the next request.
 - After five wrong passwords from one network address, further attempts from that address have to wait: one minute, then twice as long after each further wrong password, up to one hour. The right password or a day without attempts resets this. The numbers are kept in memory, so a restart resets them too. The limit is not shared between addresses, so another person's attempts cannot lock the user out.
-- Requests that change data must have an `Origin` header equal to `CLIO_PUBLIC_URL`. Other websites therefore cannot send them on the user's behalf.
+- Requests that change data must have an `Origin` header equal to `CLIO_PUBLIC_URL`, or to `CLIO_HOME_URL` when they arrive on the port of the home network. Other websites therefore cannot send them on the user's behalf.
+- The two addresses have separate sessions: a cookie of one is not accepted at the other. Settings lists the sessions of both.
 
 ### Agent tokens
 
@@ -224,7 +225,7 @@ Four points from the MCP SDK documentation are easy to miss:
 
 ## Other protection
 
-- The service is reachable only over HTTPS, through Tailscale Serve, and only from devices in the owner's Tailscale network ([Deployment](../ARCHITECTURE.md#deployment)). The container's port is not published to the internet.
+- The service is reachable over HTTPS from devices in the owner's Tailscale network and, when the owner sets `CLIO_HOME_URL`, over HTTP from the home network ([Deployment](../ARCHITECTURE.md#deployment)). It is not reachable from the internet. HTTP is not encrypted: another device in the home network could read the password and the documents. The owner accepted this on 2026-12-25 (A15).
 - A `Content-Security-Policy` header allows scripts and images only from the service itself. Without it, an image address in an agent's text could send data to another server when the document is displayed. Images from other sites are therefore not shown; the editor shows their address instead.
 - Passwords, tokens and document text are not written to logs.
 

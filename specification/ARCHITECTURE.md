@@ -250,6 +250,7 @@ The mechanisms above need five more:
 | Variable | Purpose |
 | --- | --- |
 | `CLIO_PUBLIC_URL` | The public address with its port and without a path, used for the `Origin` check, cookies, the MCP host allowlist and the address shown in Settings |
+| `CLIO_HOME_URL` | Optional second address in the home network (A15): `http://`, a private IP address and the port. Used for the `Origin` check and the cookie of the requests that arrive on port 8221 |
 | `CLIO_DATA_DIR` | Directory on the persistent volume |
 | `CLIO_PASSWORD_HASH` | Hash of the user's password (A7), made by `python -m server.hash_password` |
 | `CLIO_BACKUP_DIR` | Directory for database backups, preferably on another disk |
@@ -292,8 +293,10 @@ Permissions, sign-in, tokens and the protection of the service are described in 
 
 The service runs in one Docker container on the owner's Linux server, next to the owner's other services. One persistent volume holds the SQLite file and Claude's session files.
 
-- **Reverse proxy.** Tailscale Serve on the server accepts HTTPS and passes the requests on. Only devices in the owner's Tailscale network can open the service, and no port of the router is opened. The container's port is published only on the server's `127.0.0.1`. The proxy must not buffer `/api/events`.
-- **Client address.** Tailscale Serve replaces `X-Forwarded-For` with the address of the device. uvicorn must trust the forwarded headers, because the limit on wrong passwords counts by this address.
+- **Two addresses (A15).** `CLIO_PUBLIC_URL` works on every device in the owner's Tailscale network, at home and away. `CLIO_HOME_URL` is optional and works in the home network without Tailscale. No port of the router is opened. The container has one port for each address, and the port on which a request arrives decides which `Origin` and which cookie are valid.
+- **Reverse proxy, port 8220.** Tailscale Serve on the server accepts HTTPS and passes the requests on. This port is published only on the server's `127.0.0.1`. The proxy must not buffer `/api/events`.
+- **Home network, port 8221.** The service listens on it only when `CLIO_HOME_URL` is set, and the owner publishes it on the server's address in the home network. There is no HTTPS, so browsers switch some functions off, for example `navigator.clipboard`; the interface must work without them. The address of `/mcp` stays `CLIO_PUBLIC_URL`.
+- **Client address.** The limit on wrong passwords counts by the address of the device. Tailscale Serve replaces `X-Forwarded-For` with it, so the service trusts this header on port 8220. On port 8221 a device could write anything into the header, so there the address of the connection counts.
 - **Image.** GitHub Actions builds the image for `linux/amd64` and publishes it to the GitHub container registry, from `main` after all gates have passed and from release tags. It contains no secret.
 - **Deployment.** `deploy/deploy.sh` runs on the owner's computer: it copies the compose file to the server over SSH, pulls the image, restarts the container and requests `/health`. With `--dry-run` it only shows what would change. GitHub Actions never deploys.
 
