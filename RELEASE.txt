@@ -1,5 +1,25 @@
 Clio Docs — Release notes
 
+Version 0.4.0 (2026-12-25)
+---------------------------
+- Tiro, the built-in agent, answers every new comment and every reply by
+  itself: with a proposed change or with a reply
+- Tiro uses your own Claude subscription. The server needs a token from
+  `claude setup-token`; see "Connect Tiro to Claude" in docs/DEPLOY.md. Without
+  it everything else works, and the comments say that Tiro is not connected
+- A comment shows whether Tiro is waiting, working or could not answer, and
+  why. "Try again" asks once more, "Ask for a new proposal" replaces one that
+  is out of date
+- Tiro sees only Clio Docs: it has no shell, no files and no web access, and it
+  cannot change a document without your acceptance
+- Corrected: an edit after a table with a short row had come from another
+  device rewrote other parts of the text; the cursor left its list item or
+  table cell; a comment could go to another block; an accepted translation
+  closed the other comments of its paragraph; saving very similar paragraphs
+  was slow
+- The database is changed when the service starts: an image of 0.3.0 or older
+  cannot open it afterwards
+
 Version 0.3.0 (2026-12-25)
 ---------------------------
 - Every block of a document has a number; pressing it writes a comment, which

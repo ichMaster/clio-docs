@@ -10,7 +10,7 @@ The order gets the main cycle of comment, proposal, acceptance and version worki
 
 | Version | Status | Releases |
 |---------|--------|----------|
-| v0 — The prototype | 🟡 In progress | `0.1.0`, `0.2.0`, `0.3.0` |
+| v0 — The prototype | 🟡 In progress | `0.1.0`, `0.2.0`, `0.3.0`, `0.4.0` |
 
 **Progress by phase**
 
@@ -20,7 +20,7 @@ The order gets the main cycle of comment, proposal, acceptance and version worki
 | [v0.1 — Service](#v01--service) | ✅ Closed | 2026-12-25 00:59 | 2026-12-25 03:44 | 78 min | `0.1.0` |
 | [v0.2 — Library and editor](#v02--library-and-editor) | ✅ Closed | 2026-12-25 03:45 | 2026-12-25 06:26 | about 125 min | `0.2.0` |
 | [v0.3 — Comments and proposals](#v03--comments-and-proposals) | ✅ Closed | 2026-12-25 06:26 | 2026-12-25 08:27 | about 95 min | `0.3.0` |
-| [v0.4 — Tiro answers comments](#v04--tiro-answers-comments) | 🟡 In progress | 2026-12-25 07:05 | — | — | — |
+| [v0.4 — Tiro answers comments](#v04--tiro-answers-comments) | ✅ Closed | 2026-12-25 07:05 | 2026-12-25 10:46 | about 170 min | `0.4.0` |
 | [v0.5 — Chat](#v05--chat) | 🔲 Planned | — | — | — | — |
 | [v0.6 — Phone and Mac app](#v06--phone-and-mac-app) | 🔲 Planned | — | — | — | — |
 | [v0.7 — Trial](#v07--trial) | 🔲 Planned | — | — | — | — |
@@ -42,7 +42,7 @@ Working time runs from the owner's message to Claude's last action in reply. The
 
 ## v0 — The prototype
 
-**Status:** 🟡 In progress — v0.4 is being built.
+**Status:** 🟡 In progress — v0.4 is released, v0.5 is next.
 
 The complete cycle for one user: write a document, comment on a paragraph, get a proposed edit from Tiro or an external agent, accept it as a new version. It works in the browser, on the phone and in a Mac app, and ends with a trial that decides whether the idea works. What the prototype has to prove is in [MISSION.md](MISSION.md#what-the-prototype-has-to-prove).
 
@@ -174,7 +174,7 @@ Comments with anchors, proposals with the three-way merge, review inside the doc
 
 ### v0.4 — Tiro answers comments
 
-**Status:** 🟡 In progress — [plan](roadmap/implementation/v0.4.md).
+**Status:** ✅ Closed — released `0.4.0`; the owner's check D0.4.10 is open. [Plan, decisions and review](roadmap/implementation/v0.4.md).
 
 **Goal:** the main cycle works without an external agent.
 
