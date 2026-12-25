@@ -144,13 +144,18 @@ function table(old: Side, now: Side, before: Table, after: Table): HTMLElement[]
   if (width(before) !== width(after)) {
     return [old.whole('del', before), now.whole('ins', after)];
   }
-  type Content = (Node | string)[];
-  const row = (node: TableRow, content: (cell: PhrasingContent[], i: number) => Content) => {
-    const tag = node === before.children[0] || node === after.children[0] ? 'th' : 'td';
-    return h('tr', {}, ...node.children.map((cell, i) => h(tag, {}, ...content(cell.children, i))));
+  type Cell = PhrasingContent[];
+  const row = (nodes: TableRow[], content: (...cells: Cell[]) => (Node | string)[]) => {
+    const isHeader = nodes.some((node) => [before.children[0], after.children[0]].includes(node));
+    // A row can have fewer cells than the header, also in only one of the two texts.
+    const width = Math.max(...nodes.map(({ children }) => children.length));
+    const cells = Array.from({ length: width }, (_, i) =>
+      content(...nodes.map(({ children }) => children[i]?.children ?? [])),
+    );
+    return h('tr', {}, ...cells.map((cell) => h(isHeader ? 'th' : 'td', {}, ...cell)));
   };
   const whole = (side: Side, tag: 'del' | 'ins', node: TableRow) =>
-    row(node, (cell) =>
+    row([node], (cell = []) =>
       cell.length === 0 ? [] : [h(tag, {}, ...inline(side.tokens(cell), true))],
     );
 
@@ -161,8 +166,8 @@ function table(old: Side, now: Side, before: Table, after: Table): HTMLElement[]
   ).map(([i, j]) => {
     const [removed, added] = [first[i ?? -1], second[j ?? -1]];
     if (removed && added) {
-      return row(added, (cell, column) =>
-        words(old.tokens(removed.children[column]?.children ?? []), now.tokens(cell)),
+      return row([removed, added], (first = [], second = []) =>
+        words(old.tokens(first), now.tokens(second)),
       );
     }
     return removed ? whole(old, 'del', removed) : whole(now, 'ins', added as TableRow);

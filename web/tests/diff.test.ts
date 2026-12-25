@@ -77,6 +77,14 @@ describe('a changed block', () => {
         '<tr><td><ins>3</ins></td><td><ins>y</ins></td></tr></tbody></table>',
     ],
     [
+      'cells that a row lost or got',
+      '| a | b |\n|---|---|\n| one two | gone |\n| three |',
+      '| a | b |\n|---|---|\n| one two |\n| three | new |',
+      '<table><tbody><tr><th>a</th><th>b</th></tr>' +
+        '<tr><td>one two</td><td><del>gone</del></td></tr>' +
+        '<tr><td>three</td><td><ins>new</ins></td></tr></tbody></table>',
+    ],
+    [
       'a line of code',
       '```js\na\nb\n```',
       '```js\na\nc\n```',
