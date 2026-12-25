@@ -111,6 +111,15 @@ export class Saver {
     return this.state.kind === 'saved';
   }
 
+  /**
+   * The browser has a connection again. The first request can still fail, so the pauses between the
+   * attempts begin with the shortest one.
+   */
+  reconnected(): void {
+    this.failures = 0;
+    if (this.state.kind === 'failed') void this.save();
+  }
+
   /** The user goes to another page. */
   leave(): void {
     this.close();

@@ -138,6 +138,17 @@ describe('without a connection', () => {
     type('two');
   });
 
+  test('D0.2.4 a returning connection that is not ready yet is tried again soon', async () => {
+    await vi.advanceTimersByTimeAsync(60_000);
+    saver.reconnected(); // the browser says so a moment before requests work again
+    await vi.advanceTimersByTimeAsync(500);
+    expect(saver.state.kind).toBe('failed');
+    server.failure = undefined;
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(saver.state.kind).toBe('saved');
+    expect(server.text).toBe('two');
+  });
+
   test('D0.2.4 the text is sent again until the server takes it', async () => {
     await vi.advanceTimersByTimeAsync(1_000);
     expect(saver.state).toEqual({ kind: 'failed', code: 'no_answer' });

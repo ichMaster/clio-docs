@@ -154,7 +154,7 @@ root.addEventListener('click', (event) => {
 window.addEventListener('popstate', () => void open());
 
 window.addEventListener('online', () => {
-  for (const saver of savers.all) if (saver.state.kind === 'failed') void saver.save();
+  for (const saver of savers.all) saver.reconnected();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') return;
