@@ -1,4 +1,4 @@
-import { api, type DocumentItem, exportAddress, type Folder, type Kind } from '../api';
+import { api, ApiFailure, type DocumentItem, exportAddress, type Folder, type Kind } from '../api';
 import { pathOf } from '../address';
 import type { App, Page } from '../app';
 import { formatDateTime } from '../dates';
@@ -16,6 +16,10 @@ import { nameOfFile, nameOfText, readMarkdown } from '../library/importing';
 import { menu } from '../library/menu';
 import { renameInPlace } from '../library/rename';
 import { contents, countDocuments, pathTo } from '../library/tree';
+import { errorText } from '../texts';
+
+/** Pasted text that could not be imported, for the panel on the page that is shown next. */
+let unsent = '';
 
 export function libraryPage(app: App, folderId: number | null): Page {
   const path = pathTo(app.tree, folderId);
@@ -25,6 +29,7 @@ export function libraryPage(app: App, folderId: number | null): Page {
   const { folders, documents } = contents(app.tree, folderId);
   const now = Date.now();
   const heading = h('h1', { tabindex: '-1' }, folder?.name ?? 'Library');
+  const hasUnsent = unsent !== '';
   const importing = importPanel(app, folder);
   const importButton = h(
     'button',
@@ -73,7 +78,7 @@ export function libraryPage(app: App, folderId: number | null): Page {
     // On a computer the trash is in the sidebar.
     h('a', { href: '/trash', class: 'phone-only' }, 'Trash'),
   );
-  if (location.hash === '#import') queueMicrotask(() => showImport(true));
+  if (location.hash === '#import' || hasUnsent) queueMicrotask(() => showImport(true));
   return { title: folder?.name ?? 'Library', element };
 }
 
@@ -163,6 +168,7 @@ function importPanel(app: App, folder: Folder | undefined): HTMLElement {
     accept: '.md,.markdown,text/markdown',
   });
   const pasted = h('textarea', { id: 'import-text', rows: '4' });
+  [pasted.value, unsent] = [unsent, ''];
   const result = h('p', { role: 'status' });
   const button = h('button', { type: 'submit', class: 'primary' }, 'Import');
 
@@ -174,26 +180,45 @@ function importPanel(app: App, folder: Folder | undefined): HTMLElement {
       return;
     }
     button.disabled = true;
+    app.notify('');
     const refused: string[] = [];
+    const missing: string[] = [];
+    let failure = '';
     let imported = 0;
-    await app.attempt(async () => {
-      for (const file of chosen) {
-        const text = await readMarkdown(file).catch((error: unknown) => {
-          refused.push(`“${file.name}” was not imported: ${(error as Error).message}.`);
-        });
-        if (text === undefined) continue;
-        await api.createDocument(nameOfFile(file.name), folder?.id ?? null, text);
-        imported++;
+    /** After a failure the rest is not sent: it would fail for the same reason. */
+    const send = async (source: string, name: string, text: string) => {
+      if (failure === '') {
+        try {
+          await api.createDocument(name, folder?.id ?? null, text);
+          imported++;
+          return;
+        } catch (error) {
+          if (!(error instanceof ApiFailure)) throw error;
+          failure = error.code;
+        }
       }
-      if (pasted.value.trim() !== '') {
-        await api.createDocument(nameOfText(pasted.value), folder?.id ?? null, pasted.value);
-        imported++;
-      }
-    });
+      missing.push(source);
+    };
+    for (const file of chosen) {
+      const text = await readMarkdown(file).catch((error: unknown) => {
+        refused.push(`“${file.name}” was not imported: ${(error as Error).message}.`);
+      });
+      if (text !== undefined) await send(`“${file.name}”`, nameOfFile(file.name), text);
+    }
+    if (pasted.value.trim() !== '') {
+      await send('the pasted text', nameOfText(pasted.value), pasted.value);
+    }
     button.disabled = false;
+    if (failure !== '' && (imported > 0 || failure === 'not_signed_in')) unsent = pasted.value;
+    if (failure === 'not_signed_in') return app.signedOut();
     if (imported > 0) await app.refresh();
-    const done = `${documentsText(imported)} imported.`;
-    if (imported > 0 || refused.length > 0) app.notify([done, ...refused].join(' '));
+    app.notify(
+      [
+        `${documentsText(imported)} imported.`,
+        ...refused,
+        ...(failure === '' ? [] : [`Not imported: ${missing.join(', ')}.`, errorText(failure)]),
+      ].join(' '),
+    );
   }
 
   return h(

@@ -159,6 +159,32 @@ test('UC-12 several files and pasted text go to the open folder', async ({ page 
   for (const name of ['lists', 'tables', 'The plan']) await expect(row(page, name)).toBeVisible();
 });
 
+test('UC-12 an import that breaks off says what is missing and keeps the pasted text', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Import Markdown' }).click();
+  await page
+    .getByLabel('Choose one or more .md files')
+    .setInputFiles(['lists.md', 'tables.md', 'code.md'].map((name) => path.join(SAMPLES, name)));
+  await page.getByLabel('Or paste Markdown text').fill('# The plan\n');
+  let requests = 0;
+  await page.route('**/api/documents', (route) =>
+    ++requests === 1 ? route.continue() : route.abort(),
+  );
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    '1 document imported. Not imported: “tables.md”, “code.md”, the pasted text. ' +
+      'Clio Docs does not answer. Check the connection and try again.',
+  );
+  await expect(row(page, 'lists')).toBeVisible();
+  await expect(page.getByLabel('Or paste Markdown text')).toHaveValue('# The plan\n');
+  await page.unroute('**/api/documents');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('1 document imported.');
+  await expect(row(page, 'The plan')).toBeVisible();
+  await expect(page.getByLabel('Or paste Markdown text')).toBeHidden();
+});
+
 test('UC-12 a file that is not UTF-8 is refused by name', async ({ page }) => {
   await importFile(page, 'old.md', Buffer.from([0xcf, 0xf0, 0xe8]));
   await expect(page.getByRole('alert')).toContainText(
