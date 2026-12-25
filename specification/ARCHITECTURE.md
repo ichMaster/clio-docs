@@ -130,11 +130,29 @@ When a new version is created, the server compares the blocks of the old and new
 | Merged into another block | The anchor goes to the merged block |
 | Deleted | The comment closes |
 
-The comparison must decide whether a block was edited or was deleted and replaced by another one. It uses text similarity with a fixed threshold, chosen from test documents. The same function handles user edits, accepted proposals and rollbacks. A wrong decision can close a comment that is still needed, so the user can reopen a closed comment. If its block no longer exists, the user chooses another one.
+`move_anchors` in `server/services/anchors.py` does this for every new version, whether the user edited the text, accepted a proposal or restored an old version. Blocks with the same text are found first. What remains between them is compared by the sequences of three characters that two blocks have in common, so an ending or a corrected letter counts little.
+
+The comparison must decide whether a block was edited or was deleted and replaced by another one. A block between the same neighbours counts as edited from a similarity of 0.3, one that would also have moved from 0.5. `tools/anchor_threshold.py` edits the 268 longer blocks of the sample documents and the specification in ways whose result is known; wrong results in per cent on 2026-12-25:
+
+| Edit | 0.2 / 0.4 | **0.3 / 0.5** | 0.4 / 0.6 | 0.5 / 0.7 |
+| --- | --- | --- | --- | --- |
+| 20 % of the words changed | 0 | 0 | 1 | 1 |
+| 40 % of the words changed | 0 | 1 | 5 | 16 |
+| 60 % of the words changed | 3 | 15 | 33 | 71 |
+| Half of the sentences deleted | 0 | 3 | 4 | 18 |
+| Split in two; deleted | 0 | 0 | 0 | 0 |
+| A block inserted before, and edited | 1 | 1 | 1 | 3 |
+| Another block in its place | 24 | 7 | 2 | 0 |
+
+A comment that closes although it is needed is found again among the closed ones; a comment on the wrong text is not noticed. So neither side was given up for the other. The user can reopen a closed comment. If its block no longer exists, the user chooses another one.
+
+Closed comments keep the anchor of the moment when they were closed. Their place in the current text is calculated when they are shown or reopened.
+
+Numbers from the user's editor come with the text of the block. If the server counts differently, the comment goes to the block with this text that is nearest to the number, and without such a block it is refused.
 
 ## Creating a proposal
 
-An agent sends only the blocks it wants to change: replace a block, insert text after it, or delete it. The server applies the changes to the base version and stores the full proposed text. This keeps an edit of one paragraph short for the agent to write, and blocks it did not mention cannot change by accident.
+An agent sends only the blocks it wants to change: replace a block, insert text after it, or delete it. The server applies the changes to the base version and stores the full proposed text. This keeps an edit of one paragraph short for the agent to write, and blocks it did not mention cannot change by accident: the result is parsed again, and if a block that was not listed is no longer there as it was, the proposal is refused. That happens, for example, when the new text does not close a code fence. New text is separated from its neighbours by an empty line where Markdown needs one.
 
 ## Accepting a proposal
 
@@ -148,8 +166,11 @@ Several comments are often open at once, so accepting one proposal makes the oth
 
 - If the units changed by the proposal are unchanged in the current text, the merge succeeds, and the user sees the diff between the current and the merged text. Edits to two items of the same list can both be accepted.
 - If both changed the same unit, the proposal is out of date and cannot be accepted. The user can ask for a new one.
+- A change that the current text already has is not made again. What was inserted at the same place on both sides is kept from both.
+- Other numbers in a list and other spaces in a table are not a change of a unit. They are taken over only where the current text still has the old ones.
+- The merged text is parsed again. If units would join there, for example a new paragraph after an unclosed code fence, the proposal is out of date.
 
-Acceptance runs in one transaction: save the draft as a version, merge, create the version with the agent as author, update the draft, mark the proposal accepted, reject other pending proposals for the same comment, close the comment and move the other anchors. If the text changed after the user opened the diff, the server answers `409` and the interface shows the updated diff, so the user never accepts text they have not seen.
+Acceptance runs in one transaction: merge, mark the proposal accepted, reject the other pending proposals for the same comment and close the comment, save the draft as a version, update the draft, create the version with the agent as author and move the other anchors. If the text changed after the user opened the diff, the server answers `409` and the interface shows the updated diff, so the user never accepts text they have not seen. The request names only `draft_revision`: the text of a proposal never changes, so the two determine the result. If the text already has all changes of the proposal, accepting it closes the comment and creates no version.
 
 ## Several agents on one comment
 
@@ -194,7 +215,11 @@ Document text can contain instructions addressed to an agent, for example in pas
 
 ## Live updates
 
-The browser opens one SSE connection. Events carry identifiers and states, not document text; the interface then requests what it needs through REST. Parts of Tiro's chat answer are the exception and are sent directly. After a reconnect the interface reloads the open document, comments and proposals, so the server does not store past events.
+The browser opens one SSE connection. Events carry identifiers, not document text; the interface then requests what it needs through REST. Parts of Tiro's chat answer are the exception and are sent directly.
+
+An event is announced inside the transaction that makes the change (`server/events.py`) and sent after the commit, so a change that was undone sends nothing, and the browser never reads the state from before. The stream begins with `ready`. The interface then reloads what is open, after the first connection and after every later one, so the server does not store past events.
+
+Every 15 seconds without an event the server sends a comment line, which shows both sides that the connection is alive. Before each line it checks that the session has not ended. When the service stops, it ends the streams first; it would otherwise wait for the browsers.
 
 ## Web interface
 
@@ -217,7 +242,7 @@ These are the stable seams between the parts. Changing a contract changes its co
 - **REST API (from v0.1).** The addresses, fields and status codes in [ACCESS.md](features/ACCESS.md#rest-api). An error has a `code` and no text for the user.
 - **Events (v0.3).** The names in [ACCESS.md](features/ACCESS.md#events). They carry identifiers and states, never document text; `chat.delta` and `chat.message` (v0.5) are the exception.
 - **MCP tools (v0.3).** The six tools with their parameters, and the cases in the [MCP error table](features/ACCESS.md#mcp-errors).
-- **Changes in a proposal (v0.3).** A list of `{action, block, text}` with `replace`, `insert_after` or `delete`, applied to `base_version_id`. Blocks that are not listed stay the same.
+- **Changes in a proposal (v0.3).** A list of `{action, block, text}` with `replace`, `insert_after` or `delete`, applied to `base_version_id`. Blocks that are not listed stay the same, byte for byte.
 - **Block numbers (v0.2).** The editor and the server find the same blocks in every document in `samples/`.
 - **Unchanged Markdown (v0.2).** A block the user did not edit keeps its source text, byte for byte.
 - **Draft revision (v0.2).** A write with an out-of-date `draft_revision` gets `409` and overwrites nothing.
@@ -235,9 +260,9 @@ The first five tables are the entities from the concept.
 | --- | --- |
 | `folder` | id, name, parent_id, deleted_at |
 | `document` | id, name, folder_id, draft_text, draft_revision, draft_saved_at (empty when the last version has the same text), deleted_at |
-| `version` | id, document_id, number (from 1 in each document), text, author_type (user or agent), author_name (of an agent), reason, restored_number, created_at, proposal_id. The current version is the one with the highest number |
-| `comment` | id, document_id, author_type, author_name, text, state (open, closed), close_reason (accepted, block deleted, by user), block_index, block_text, anchor_version_id, created_at, closed_at |
-| `proposal` | id, document_id, comment_id (optional), agent_run_id (Tiro only), base_version_id, agent_name, text, note, state (pending, accepted, rejected), reject_reason (by user, replaced, another accepted, comment closed, out of date), created_at, decided_at |
+| `version` | id, document_id, number (from 1 in each document), text, author_type (user or agent), author_name (of an agent), reason, restored_number, created_at, proposal_id (of an accepted one). The current version is the one with the highest number |
+| `comment` | id, document_id, author_type, author_name, text, state (open, closed), close_reason (accepted, block deleted, by user), block_index (from 1), block_text, anchor_version_id, created_at, closed_at |
+| `proposal` | id, document_id, comment_id (optional), agent_run_id (Tiro only, from v0.4), base_version_id, agent_name, text, note, state (pending, accepted, rejected), reject_reason (by user, replaced, another accepted, comment closed, out of date), created_at, decided_at |
 
 The mechanisms above need five more:
 
@@ -337,6 +362,7 @@ Versions checked on 2026-12-24: `mcp` 2.4.1, `claude-agent-sdk` 0.2.205, Milkdow
 server/          FastAPI application
   services/      the rules of the product, without HTTP or MCP
   api/           REST handlers and the event stream
+  events.py      what changed, from a committed transaction to the open browsers
   mcp_server.py  MCP tools over the same service functions
   tiro/          the agent queue, the Agent SDK options, Tiro's instructions
   migrations/    Alembic migrations

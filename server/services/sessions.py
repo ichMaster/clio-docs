@@ -77,6 +77,12 @@ class Sessions:
             # The session can have been ended since it was read.
             return CurrentSession(session_id, renewed=True) if renewed.rowcount else None
 
+    def is_valid(self, session_id: int) -> bool:
+        """Whether the session has not ended. Asking is not a use of the device."""
+        with self._database.read() as db:
+            row = db.get(UserSession, session_id)
+            return row is not None and self._clock() - row.last_used_at < EXPIRES_AFTER
+
     def list(self) -> list[Device]:
         with self._database.read() as db:
             rows = db.scalars(

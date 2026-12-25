@@ -30,6 +30,8 @@ class DocumentItemResponse(BaseModel, from_attributes=True):
     folder_id: int | None
     version_created_at: datetime
     version_author: str | None
+    open_comments: int
+    waiting_proposals: int
 
 
 class TreeResponse(BaseModel):
@@ -96,6 +98,8 @@ class VersionResponse(BaseModel, from_attributes=True):
     reason: str
     restored_number: int | None
     created_at: datetime
+    proposal_id: int | None
+    comment_text: str | None
 
 
 class VersionTextResponse(VersionResponse):

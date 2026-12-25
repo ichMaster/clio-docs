@@ -1,5 +1,6 @@
 """The real process with its two ports: one for the reverse proxy, one for the home network."""
 
+import asyncio
 import json
 import os
 import socket
@@ -9,10 +10,13 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
+import httpx2
 import pytest
 
+from server.listening import open_port
 from tests.conftest import PASSWORD, PASSWORD_HASH, PUBLIC_URL
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -49,8 +53,14 @@ def request(port: int, path: str, forwarded_for: str = "", **options: str) -> tu
         return error.code, json.loads(error.read())
 
 
+@dataclass
+class Service:
+    process: subprocess.Popen
+    ports: tuple[int, int]
+
+
 @pytest.fixture
-def ports(tmp_path: Path, web_dir: Path) -> Iterator[tuple[int, int]]:
+def service(tmp_path: Path, web_dir: Path) -> Iterator[Service]:
     port, home_port = free_ports()
     process = subprocess.Popen(
         [sys.executable, "-c", START, str(web_dir), "--behind-proxy"]
@@ -73,10 +83,15 @@ def ports(tmp_path: Path, web_dir: Path) -> Iterator[tuple[int, int]]:
             break
         except OSError:
             time.sleep(0.05)
-    yield port, home_port
+    yield Service(process, (port, home_port))
     process.terminate()
     _, errors = process.communicate(timeout=10)
     assert "Traceback" not in errors
+
+
+@pytest.fixture
+def ports(service: Service) -> tuple[int, int]:
+    return service.ports
 
 
 def test_d0_1_10_both_ports_answer(ports: tuple[int, int]) -> None:
@@ -98,3 +113,39 @@ def test_d0_1_10_only_the_proxy_can_name_the_address_of_a_device(ports: tuple[in
     # In the home network the header is written by the device itself, so it does not count.
     answers = [sign_in(number, home_port, HOME_URL, "wrong") for number in range(6)]
     assert answers == [401] * 5 + [429]
+
+
+def test_small_answers_are_sent_at_once() -> None:
+    """An event is a few bytes. Without this it could wait for the answer to the one before."""
+
+    async def option() -> int:
+        connected = asyncio.get_running_loop().create_future()
+        port = open_port("127.0.0.1", 0)
+        server = await asyncio.start_server(
+            lambda _reader, writer: connected.set_result(writer), sock=port
+        )
+        async with server:
+            _, client = await asyncio.open_connection(*port.getsockname())
+            accepted = (await connected).get_extra_info("socket")
+            value = accepted.getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY)
+            (await connected).close()
+            client.close()
+        return value
+
+    assert asyncio.run(option()) != 0
+
+
+def test_the_service_stops_while_a_browser_listens(service: Service) -> None:
+    # On the home port the cookie is not `Secure`, so it can be sent without HTTPS.
+    address = f"http://127.0.0.1:{service.ports[1]}"
+    headers = {"Origin": HOME_URL}
+    with httpx2.Client(base_url=address, headers=headers, timeout=10) as client:
+        assert client.post("/api/login", json={"password": PASSWORD}).status_code == 204
+        with client.stream("GET", "/api/events") as response:
+            lines = response.iter_lines()
+            assert next(lines).startswith("retry:")
+            start = time.monotonic()
+            service.process.terminate()
+            assert "event: ready" in list(lines)
+    service.process.wait(timeout=10)
+    assert time.monotonic() - start < 5

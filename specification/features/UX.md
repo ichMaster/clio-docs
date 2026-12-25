@@ -149,11 +149,12 @@ A comment has two stored states, open and closed. The status shown to the user i
 
 | Status | Meaning | What the user can do |
 | --- | --- | --- |
+| Open | No agent has answered, or the last entry is the user's | Reply, close |
 | Waiting for Tiro | In the queue | Close |
 | Tiro is working | A run is in progress | Close |
 | Proposal ready | A proposal is pending | Review, reply, close |
 | Proposal out of date | The same part of the text changed after the proposal was made | Ask for a new proposal, reply, close |
-| Tiro replied | The last entry is Tiro's reply | Reply, close |
+| Tiro replied | The last entry is the reply of an agent, here Tiro | Reply, close |
 | Tiro could not answer | The run failed | Try again, reply, close |
 | Proposal rejected | The user rejected the last proposal | Reply, close |
 | Closed | A proposal was accepted, the paragraph was deleted, or the user closed the comment | Read, reopen |

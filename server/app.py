@@ -7,7 +7,10 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.routing import Route
 
+from server.api.comments import comments_router, tokens_router
+from server.api.events import events_router
 from server.api.guard import Guard
 from server.api.library import library_router
 from server.api.session import session_router
@@ -15,9 +18,13 @@ from server.clock import Clock, utc_now
 from server.config import HOME_PORT, Settings
 from server.database import Database
 from server.errors import add_error_handlers
+from server.mcp_server import MCP_PATH, create_mcp_server, mcp_application
+from server.services.agent_tokens import AgentTokens
+from server.services.comments import Comments
 from server.services.export import Export
 from server.services.library import Library
 from server.services.maintenance import Maintenance
+from server.services.proposals import Proposals
 from server.services.sessions import Sessions
 from server.services.sign_in import SignIn
 from server.services.texts import Texts
@@ -39,9 +46,15 @@ def create_app(
     texts = Texts(database, clock)
     maintenance = Maintenance(database, library, texts, settings.backup_dir, clock)
 
+    tokens = AgentTokens(database, clock)
+    comments = Comments(database, clock)
+    proposals = Proposals(database, clock)
+    mcp = create_mcp_server(settings.public_url, tokens.agent, library, texts, comments, proposals)
+    mcp_app = mcp_application(mcp, settings.public_url)
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        async with maintenance.running():
+        async with maintenance.running(), mcp.session_manager.run():
             yield
         database.close()
 
@@ -57,6 +70,14 @@ def create_app(
     add_error_handlers(app)
     app.include_router(session_router(SignIn(settings.password_hash, clock), sessions))
     app.include_router(library_router(library, texts, Export(database), clock))
+    app.include_router(comments_router(comments, proposals))
+    app.include_router(tokens_router(tokens))
+    app.include_router(events_router(database.events, sessions))
+    app.state.events = database.events
+    # The MCP application checks the tokens itself. It gets only its own addresses: mounted at "/"
+    # it would answer everything that is not found here.
+    for path in (MCP_PATH, f"/.well-known/oauth-protected-resource{MCP_PATH}"):
+        app.router.routes.append(Route(path, mcp_app))
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -67,6 +88,8 @@ def create_app(
     @app.get("/d/{document_id}")
     @app.get("/d/{document_id}/history")
     @app.get("/trash")
+    @app.get("/proposals")
+    @app.get("/proposals/{proposal_id}")
     @app.get("/settings")
     def page() -> FileResponse:
         # The names of the files under /assets change with their content; the page's does not.

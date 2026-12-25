@@ -1,5 +1,6 @@
 """Error responses: a status and a `code`, never a text for the user (ACCESS.md §Errors)."""
 
+from collections.abc import Callable
 from dataclasses import asdict
 
 from fastapi import FastAPI, Request
@@ -7,9 +8,22 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from server.api.comments import ReviewResponse
+from server.services.agent_tokens import NameTaken
+from server.services.comments import BlockDeleted, CommentClosed, NoSuchBlock
 from server.services.errors import FolderIntoItself, NotFound
-from server.services.texts import DocumentChanged
+from server.services.proposals import ProposalRefused
+from server.services.versions import DocumentChanged
 
+# What a service function refuses, when the code alone says everything.
+REFUSALS: dict[type[Exception], tuple[int, str]] = {
+    NotFound: (404, "not_found"),
+    FolderIntoItself: (409, "folder_into_itself"),
+    CommentClosed: (409, "comment_closed"),
+    BlockDeleted: (409, "block_deleted"),
+    NoSuchBlock: (422, "no_such_block"),
+    NameTaken: (409, "name_taken"),
+}
 CODES = {404: "not_found", 405: "method_not_allowed"}
 
 
@@ -29,16 +43,17 @@ def _api_error(_request: Request, error: ApiError) -> JSONResponse:
     return error_response(error.status, error.code, **error.fields)
 
 
-def _not_found(_request: Request, _error: NotFound) -> JSONResponse:
-    return error_response(404, "not_found")
-
-
-def _folder_into_itself(_request: Request, _error: FolderIntoItself) -> JSONResponse:
-    return error_response(409, "folder_into_itself")
+def _refused(status: int, code: str) -> Callable[[Request, Exception], JSONResponse]:
+    return lambda _request, _error: error_response(status, code)
 
 
 def _document_changed(_request: Request, error: DocumentChanged) -> JSONResponse:
     return error_response(409, "document_changed", document=asdict(error.current))
+
+
+def _proposal_refused(_request: Request, error: ProposalRefused) -> JSONResponse:
+    proposal = ReviewResponse.model_validate(error.current).model_dump(mode="json")
+    return error_response(409, error.code, proposal=proposal)
 
 
 def _http_error(_request: Request, error: HTTPException) -> JSONResponse:
@@ -56,8 +71,9 @@ def _internal_error(_request: Request, _error: Exception) -> JSONResponse:
 
 def add_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ApiError, _api_error)
-    app.add_exception_handler(NotFound, _not_found)
-    app.add_exception_handler(FolderIntoItself, _folder_into_itself)
+    for error, (status, code) in REFUSALS.items():
+        app.add_exception_handler(error, _refused(status, code))
+    app.add_exception_handler(ProposalRefused, _proposal_refused)
     app.add_exception_handler(DocumentChanged, _document_changed)
     app.add_exception_handler(HTTPException, _http_error)
     app.add_exception_handler(RequestValidationError, _invalid_request)

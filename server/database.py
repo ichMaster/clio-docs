@@ -10,6 +10,8 @@ from alembic.config import Config
 from sqlalchemy import URL, Connection, create_engine, event
 from sqlalchemy.orm import Session
 
+from server.events import Events, announced
+
 MIGRATIONS = Path(__file__).resolve().parent / "migrations"
 
 
@@ -21,6 +23,7 @@ class Database:
         event.listen(self.engine, "connect", _configure)
         event.listen(self.engine, "begin", _begin)
         self._writer = self.engine.execution_options(begin="BEGIN IMMEDIATE")
+        self.events = Events()
 
     @contextmanager
     def read(self) -> Iterator[Session]:
@@ -29,9 +32,14 @@ class Database:
 
     @contextmanager
     def write(self) -> Iterator[Session]:
-        """One transaction. It takes the write lock at the start, so what it reads stays current."""
-        with Session(self._writer) as session, session.begin():
-            yield session
+        """One transaction. It takes the write lock at the start, so what it reads stays current.
+
+        What was announced in it is sent to the open browsers after the commit.
+        """
+        with Session(self._writer) as session:
+            with session.begin():
+                yield session
+            self.events.publish(announced(session))
 
     def migrate(self) -> None:
         """Bring the tables up to date, in one transaction.

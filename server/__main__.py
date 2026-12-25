@@ -12,7 +12,9 @@ import uvicorn
 
 from server.app import WEB_DIR, create_app
 from server.config import HOME_PORT, ConfigError, load_settings
-from server.listening import ProxyHeaders, open_port
+from server.listening import ProxyHeaders, Server, open_port
+
+STOP_WITHIN = 8  # seconds for the requests that are running; Docker waits 10
 
 
 def main() -> None:
@@ -35,13 +37,15 @@ def main() -> None:
         sys.exit(f"Configuration: {error}")
     app = create_app(settings, WEB_DIR, home_port=args.home_port)
     ports = [args.port, args.home_port] if settings.home_url else [args.port]
-    server = uvicorn.Server(
+    server = Server(
         uvicorn.Config(
             ProxyHeaders(app, args.port) if args.behind_proxy else app,
             workers=1,  # the agent queue and the event stream keep their state in this process
             server_header=False,
             proxy_headers=False,  # uvicorn would trust the headers on both ports
-        )
+            timeout_graceful_shutdown=STOP_WITHIN,
+        ),
+        app.state.events,
     )
     with contextlib.suppress(KeyboardInterrupt):
         server.run(sockets=[open_port(args.host, port) for port in ports])

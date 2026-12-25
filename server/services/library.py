@@ -3,14 +3,15 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Literal
+from typing import Any, Literal
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.orm import Session
 
 from server.clock import Clock
 from server.database import Database
-from server.models import Document, Folder, Version
+from server.events import announce
+from server.models import Comment, Document, Folder, Proposal, Version
 from server.services.errors import FolderIntoItself, NotFound
 
 KEPT_IN_TRASH = timedelta(days=30)
@@ -32,6 +33,8 @@ class DocumentItem:
     folder_id: int | None
     version_created_at: datetime
     version_author: str | None  # the name of an agent
+    open_comments: int
+    waiting_proposals: int
 
 
 @dataclass(frozen=True)
@@ -65,6 +68,8 @@ class Library:
                     Document.folder_id,
                     Version.created_at,
                     Version.author_name,
+                    _count(Comment, Comment.state == "open"),
+                    _count(Proposal, Proposal.state == "pending"),
                 )
                 .join(last, last.c.document_id == Document.id)
                 .join(
@@ -78,6 +83,7 @@ class Library:
 
     def create_folder(self, name: str, parent_id: int | None) -> FolderItem:
         with self._database.write() as session:
+            announce(session, "tree.changed")
             check_folder(session, parent_id)
             folder = Folder(name=name, parent_id=parent_id)
             session.add(folder)
@@ -86,11 +92,13 @@ class Library:
 
     def rename_folder(self, folder_id: int, name: str) -> None:
         with self._database.write() as session:
+            announce(session, "tree.changed")
             check_folder(session, folder_id)
             session.get_one(Folder, folder_id).name = name
 
     def move_folder(self, folder_id: int, parent_id: int | None) -> None:
         with self._database.write() as session:
+            announce(session, "tree.changed")
             folders = visible_folders(session)
             if folder_id not in folders or (parent_id is not None and parent_id not in folders):
                 raise NotFound
@@ -103,10 +111,12 @@ class Library:
 
     def rename_document(self, document_id: int, name: str) -> None:
         with self._database.write() as session:
+            announce(session, "tree.changed")
             find_document(session, document_id).name = name
 
     def move_document(self, document_id: int, folder_id: int | None) -> None:
         with self._database.write() as session:
+            announce(session, "tree.changed")
             document = find_document(session, document_id)
             check_folder(session, folder_id)
             document.folder_id = folder_id
@@ -114,11 +124,13 @@ class Library:
     def delete_folder(self, folder_id: int) -> None:
         """Move a folder to the trash. What is inside is hidden with it and needs no mark."""
         with self._database.write() as session:
+            announce(session, "tree.changed")
             check_folder(session, folder_id)
             session.get_one(Folder, folder_id).deleted_at = self._clock()
 
     def delete_document(self, document_id: int) -> None:
         with self._database.write() as session:
+            announce(session, "tree.changed")
             find_document(session, document_id).deleted_at = self._clock()
 
     def trash(self) -> list[TrashItem]:
@@ -145,6 +157,7 @@ class Library:
     def recover(self, kind: Kind, item_id: int) -> None:
         """Return an item to its folder, or to the top level when that is gone or deleted too."""
         with self._database.write() as session:
+            announce(session, "tree.changed")
             item = _find_deleted(session, kind, item_id)
             item.deleted_at = None
             session.flush()
@@ -157,15 +170,23 @@ class Library:
 
     def remove(self, kind: Kind, item_id: int) -> None:
         with self._database.write() as session:
+            announce(session, "tree.changed")
             _remove(session, [_find_deleted(session, kind, item_id)])
 
     def empty_trash(self) -> None:
         with self._database.write() as session:
+            announce(session, "tree.changed")
             _remove(session, _deleted_until(session, self._clock()))
 
     def remove_expired(self) -> None:
         with self._database.write() as session:
+            announce(session, "tree.changed")
             _remove(session, _deleted_until(session, self._clock() - KEPT_IN_TRASH))
+
+
+def _count(table: type[Comment] | type[Proposal], state: ColumnElement[bool]) -> Any:
+    rows = select(func.count()).where(table.document_id == Document.id, state)
+    return rows.correlate(Document).scalar_subquery()
 
 
 def visible_folders(session: Session) -> dict[int, FolderItem]:

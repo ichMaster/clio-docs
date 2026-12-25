@@ -44,8 +44,9 @@ An agent token is not accepted on `/api/*`, and a session cookie is not accepted
 
 - A token is 32 random bytes with the prefix `clio_`, so it can be recognized in logs and by secret scanners.
 - The database stores only its SHA-256 hash. The token is shown once, when it is created.
-- A revoked token stops working on the next request.
-- The token's name is the author name on everything the agent creates. The name comes from the token, not from the request, so an agent cannot use another name.
+- A revoked token stops working on the next request, because every request is checked.
+- The token's name is the author name on everything the agent creates. The name comes from the token, not from the request, so an agent cannot use another name. Two valid tokens cannot have the same name, and "Tiro" is reserved. A new token with the name of a revoked one continues the work of that agent.
+- The time of the last use is written at most once a minute.
 
 The check uses the MCP SDK's `TokenVerifier`. The SDK is built for OAuth and requires an `issuer_url`; Clio Docs has no OAuth server, so clients that can connect only through an OAuth sign-in are not supported. Clients that let the user set a request header are.
 
@@ -71,6 +72,7 @@ Things to know:
 | `GET /d/{document_id}` | The web interface with a document open | Public; contains no data |
 | `GET /d/{document_id}/history` | The web interface with the history of a document | Public; contains no data |
 | `GET /f/{folder_id}` | The web interface with a folder of the library open | Public; contains no data |
+| `GET /proposals/{proposal_id}` | The web interface with the review of one proposal | Public; contains no data |
 | `GET /trash`, `/proposals`, `/chat`, `/settings` | The web interface on that screen | Public; contains no data |
 | `GET /assets/*` | Scripts and styles | Public |
 | `GET /health` | `{"status": "ok"}` | Public |
@@ -97,7 +99,7 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 
 | Method and address | Purpose |
 | --- | --- |
-| `GET /api/tree` | All folders and documents, without text; for each document the time and the author of its last version |
+| `GET /api/tree` | All folders and documents, without text; for each document the time and the author of its last version, and the numbers of `open_comments` and `waiting_proposals` |
 | `POST /api/folders` | Create a folder: `name`, `parent_id` |
 | `PATCH /api/folders/{id}` | Rename (`name`) or move (`parent_id`, `null` for the top level). `409` with `folder_into_itself` for a move into itself or a folder inside it |
 | `DELETE /api/folders/{id}` | Move to the trash with everything inside |
@@ -117,7 +119,7 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 | Method and address | Purpose |
 | --- | --- |
 | `PUT /api/documents/{id}/draft` | Autosave: `text`, `draft_revision`. Returns the new revision. `409` with `document_changed` and the current `document` if the revision is out of date and the text differs |
-| `GET /api/documents/{id}/versions` | List of versions, the last one first, without text: `number`, author, `reason`, `restored_number`, `created_at` |
+| `GET /api/documents/{id}/versions` | List of versions, the last one first, without text: `number`, author, `reason`, `restored_number`, `created_at`, and for an accepted proposal `proposal_id` and the `comment_text` it answered |
 | `POST /api/documents/{id}/versions` | Create a version from the draft: `reason` (`saved`, `left` or `conflict`), and optionally `draft` with `text` and `draft_revision` to autosave in the same step. A page that is being closed adds the `previous_text` of a request it has no answer to yet; if the draft has exactly this text, its revision does not matter |
 | `GET /api/versions/{id}` | One version with its text |
 | `POST /api/documents/{id}/restore` | Create a new version from an old one: `version_id`. Returns the document with its new text |
@@ -126,16 +128,16 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 
 | Method and address | Purpose |
 | --- | --- |
-| `GET /api/documents/{id}/comments` | Comments with replies and status; `?state=open` by default |
-| `POST /api/documents/{id}/comments` | Create a comment: `draft_revision`, `block_index`, `text`. Queues Tiro. `409` if the revision is out of date, because the number could then mean another block |
-| `POST /api/comments/{id}/replies` | Reply: `text`. Queues Tiro |
-| `POST /api/comments/{id}/close` | Close; rejects its pending proposal |
-| `POST /api/comments/{id}/reopen` | Reopen a closed comment; `block_index` and `draft_revision` are required if its block no longer exists. Does not queue Tiro |
+| `GET /api/documents/{id}/comments` | Comments in the order of the text, with status, replies and proposals; `?state=open` (default), `closed` or `all`. `block_index` belongs to the text of the returned `draft_revision` and is `null` if the block was deleted |
+| `POST /api/documents/{id}/comments` | Create a comment: `draft_revision`, `block_index`, `block_text`, `text`. Queues Tiro. `409` with `document_changed` if the revision is out of date, because the number could then mean another block; `422` with `no_such_block` if the document has no block with this text |
+| `POST /api/comments/{id}/replies` | Reply: `text`. Queues Tiro. `409` with `comment_closed` |
+| `POST /api/comments/{id}/close` | Close; rejects its pending proposals |
+| `POST /api/comments/{id}/reopen` | Reopen a closed comment. `409` with `block_deleted` if its block no longer exists; then a `place` with `draft_revision`, `block_index` and `block_text` is needed. Does not queue Tiro |
 | `POST /api/comments/{id}/retry` | Queue Tiro again after a failure |
-| `GET /api/proposals` | Proposals across the library; `?state=pending` by default |
-| `GET /api/proposals/{id}` | Current text, merged text, conflicting parts, `current_version_id`, `draft_revision` |
-| `POST /api/proposals/{id}/accept` | Accept: `current_version_id`, `draft_revision` as the user saw them. `409` if the text has changed or there is a conflict |
-| `POST /api/proposals/{id}/reject` | Reject |
+| `GET /api/proposals` | The pending proposals of all documents outside the trash, the oldest first |
+| `GET /api/proposals/{id}` | The `current` text, the `merged` one, `conflicts` with the `current` and the `proposed` part of each, and `draft_revision`. Without a merged text the proposal is out of date or already decided |
+| `POST /api/proposals/{id}/accept` | Accept: `draft_revision` as the user saw it. Returns the document with its new text. `409` with `document_changed`, `proposal_out_of_date` or `proposal_decided`, and the current `proposal` |
+| `POST /api/proposals/{id}/reject` | Reject. `409` with `proposal_decided` if it was accepted |
 | `POST /api/proposals/{id}/redo` | Reject an out-of-date proposal and ask Tiro for a new one, in the comment or in the chat it came from. `409` for a proposal of an external agent without a comment, because the server cannot start that agent |
 
 ### Chat, tokens and events
@@ -144,8 +146,8 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 | --- | --- |
 | `GET /api/chat/messages` | The conversation, newest page first |
 | `POST /api/chat/messages` | Send a message: `text`, `document_ids`. Queues Tiro |
-| `GET /api/agent-tokens` | Names, creation and last-use times; never the tokens |
-| `POST /api/agent-tokens` | Create a token: `name`. The only response that contains the token |
+| `GET /api/agent-tokens` | The valid tokens: name, time of creation and of the last use; never the tokens themselves |
+| `POST /api/agent-tokens` | Create a token: `name`. The only response that contains the token. `409` with `name_taken` |
 | `DELETE /api/agent-tokens/{id}` | Revoke |
 | `GET /api/events` | The SSE stream |
 
@@ -153,10 +155,11 @@ All addresses need the user's session, except `POST /api/login`. Requests and re
 
 | Event | Sent when |
 | --- | --- |
+| `ready` | The stream has begun. Changes from before are not sent, so the interface reads what is open once more |
 | `tree.changed` | A folder or document is created, renamed, moved or deleted |
-| `document.changed` | A document gets a new draft or version; carries `draft_revision` |
-| `comment.changed` | A comment is created, answered or closed, or its status changes |
-| `proposal.changed` | A proposal is created, accepted or rejected |
+| `document.changed` | A document gets a new draft or version; carries `document_id` and `draft_revision` |
+| `comment.changed` | A comment is created, answered, closed or reopened, or its status changes; carries `document_id` and `comment_id` |
+| `proposal.changed` | A proposal is created, accepted or rejected; carries `document_id` and `proposal_id` |
 | `chat.delta` | Tiro writes the next part of a chat answer |
 | `chat.message` | A chat message is complete |
 | `agent.status` | Tiro loses or regains the connection to Claude |
@@ -182,13 +185,13 @@ The address is `{CLIO_PUBLIC_URL}/mcp`, with the Streamable HTTP transport.
 | --- | --- | --- |
 | `list_documents` | – | Folders and documents with their IDs, without the trash |
 | `read_document` | `document_id` | `version_id` and the text as numbered blocks. Saves the draft as a version first, so the text is current (A1) |
-| `list_comments` | `document_id`, `state` | Comments with block numbers and replies |
+| `list_comments` | `document_id`, `state` (`open` by default, `closed` or `all`) | `version_id` and the comments with the block numbers of that version, replies and proposals. Saves the draft first, like `read_document` |
 | `create_comment` | `document_id`, `version_id`, `block_index`, `text` | The new comment's ID |
 | `reply_to_comment` | `comment_id`, `text` | The new reply's ID |
 | `create_proposal` | `document_id`, `base_version_id`, `changes`, `comment_id` (optional), `note` (optional) | The new proposal's ID |
 
 - Blocks are numbered from 1. Link definitions are returned without a number and cannot be changed by an agent.
-- `changes` lists only the blocks to change. Each entry has an `action` (`replace`, `insert_after` or `delete`), a `block` number from `read_document`, and `text` except for `delete`. Block `0` with `insert_after` means the start of the document.
+- `changes` lists only the blocks to change, each at most once. Each entry has an `action` (`replace`, `insert_after` or `delete`), a `block` number from `read_document`, and `text` except for `delete`. Block `0` with `insert_after` means the start of the document.
 - `comment_id` is left out when the edit was not requested in a comment (A4).
 - A new proposal replaces a pending one only from the same agent for the same comment (A5).
 - A comment made by an external agent also starts Tiro (A6).
@@ -210,20 +213,26 @@ A missing or revoked token gets `401` for the whole request. All other cases are
 | The document does not exist or is in the trash | Call `list_documents` |
 | The version does not belong to the document | Call `read_document` and use its `version_id` |
 | The block number does not exist in that version | The valid range |
+| The comment does not exist or belongs to another document | Call `list_comments` |
 | `create_comment`: the block has been deleted since that version | Read the document again |
 | `create_proposal` or `reply_to_comment`: the comment is closed | Do not try again |
-| `create_proposal`: the changes leave the text as it was | Send a reply instead, if there is something to say |
+| `create_proposal`: the changes leave the text as it was, or it has them already | Send a reply instead, if there is something to say |
+| `create_proposal`: a block is changed twice | Put everything for one block into one change |
+| `create_proposal`: the text for a block is empty | Use `delete` to remove a block |
+| `create_proposal`: a neighbouring block would become a part of the new text, for example after an unclosed code fence | Write a text that stands alone, or replace the other block too |
 
 A proposal made from an older version of the same document is not an error; it is merged as described in [ARCHITECTURE.md](../ARCHITECTURE.md#accepting-a-proposal) (A3).
 
 ### Mounting `/mcp` in FastAPI
 
+`server/mcp_server.py` keeps no sessions (`stateless_http`) and answers with plain JSON. A restart of the service therefore breaks no connected agent.
+
 Four points from the MCP SDK documentation are easy to miss:
 
 - FastAPI dependencies do not run for a mounted application. Authentication declared for the REST API does not protect `/mcp`; the `TokenVerifier` has to be configured on the MCP server itself.
 - The FastAPI application must run `mcp.session_manager.run()` in its own lifespan. Otherwise the first request fails.
-- Mounted at `/`, the MCP application matches every path, so it must be added after all other routes, including the static files.
-- By default the SDK accepts only requests addressed to localhost and answers others with `421`. `transport_security` must list both the public host name and `127.0.0.1`, which Tiro uses.
+- Mounted at `/`, the MCP application matches every path and answers everything that is not found elsewhere. It is therefore registered only for its two addresses, `/mcp` and the description of it.
+- By default the SDK accepts only requests addressed to localhost and answers others with `421`. `transport_security` lists the public host name and `127.0.0.1`, which Tiro uses. A request with an `Origin` header gets `403`, because no web page may use this address.
 
 ## Other protection
 

@@ -36,6 +36,8 @@ def test_the_tree_lists_folders_and_documents_without_text(signed_in: TestClient
                 "folder_id": notes,
                 "version_created_at": "2027-01-01T12:00:00Z",
                 "version_author": None,
+                "open_comments": 0,
+                "waiting_proposals": 0,
             }
         ],
     }
@@ -165,7 +167,13 @@ def test_the_version_record(signed_in: TestClient) -> None:
     restored = signed_in.post(f"{address}/restore", json={"version_id": first}).json()
     assert (restored["text"], restored["draft_revision"]) == ("one", 3)
 
-    common = {"author_type": "user", "author_name": None, "created_at": "2027-01-01T12:00:00Z"}
+    common = {
+        "author_type": "user",
+        "author_name": None,
+        "created_at": "2027-01-01T12:00:00Z",
+        "proposal_id": None,
+        "comment_text": None,
+    }
     versions = [
         {"id": second + 1, "number": 3, "reason": "restored", "restored_number": 1, **common},
         {"id": second, "number": 2, "reason": "saved", "restored_number": None, **common},

@@ -159,14 +159,14 @@ Comments with anchors, proposals with the three-way merge, review inside the doc
 - Write a test client that connects to `/mcp` over HTTP with a token, as an external agent does.
 
 **DoD:**
-- [ ] D0.3.1 Every row of the [anchor table](ARCHITECTURE.md#comment-anchors) passes a test for a user's edit, an accepted proposal and a restored version.
-- [ ] D0.3.2 Two proposals made from the same version can both be accepted when they change different paragraphs, different items of one list or different rows of one table.
-- [ ] D0.3.3 If both change the same paragraph, item or row, the second is shown as "Out of date" and cannot be accepted.
-- [ ] D0.3.4 Accepting a proposal creates one version with the agent's name, closes the comment and rejects other proposals for it. If any step fails, nothing changes.
-- [ ] D0.3.5 If the text changed after the user opened the diff, Accept does not apply it and shows the updated diff.
-- [ ] D0.3.6 No MCP tool changes a document's text. An agent token on `/api/*` and a session cookie on `/mcp` both get `401`.
-- [ ] D0.3.7 A revoked token stops working on the next request, and the agent's earlier comments and proposals remain.
-- [ ] D0.3.8 Every case in the [MCP error table](features/ACCESS.md#mcp-errors) returns its message.
+- [x] D0.3.1 Every row of the [anchor table](ARCHITECTURE.md#comment-anchors) passes a test for a user's edit, an accepted proposal and a restored version.
+- [x] D0.3.2 Two proposals made from the same version can both be accepted when they change different paragraphs, different items of one list or different rows of one table.
+- [x] D0.3.3 If both change the same paragraph, item or row, the second is shown as "Out of date" and cannot be accepted.
+- [x] D0.3.4 Accepting a proposal creates one version with the agent's name, closes the comment and rejects other proposals for it. If any step fails, nothing changes.
+- [x] D0.3.5 If the text changed after the user opened the diff, Accept does not apply it and shows the updated diff.
+- [x] D0.3.6 No MCP tool changes a document's text. An agent token on `/api/*` and a session cookie on `/mcp` both get `401`.
+- [x] D0.3.7 A revoked token stops working on the next request, and the agent's earlier comments and proposals remain.
+- [x] D0.3.8 Every case in the [MCP error table](features/ACCESS.md#mcp-errors) returns its message.
 - [ ] D0.3.9 A new proposal appears in an open browser within two seconds without a reload. After a lost connection the browser shows the current state.
 - [ ] D0.3.10 **Manual (owner):** Claude Code, connected to the deployed service with a token, reads a comment and creates a proposal, and the owner accepts it in the browser.
 

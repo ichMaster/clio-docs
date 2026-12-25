@@ -2,33 +2,41 @@
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from server.clock import Clock
 from server.database import Database
-from server.models import Document, Version
+from server.events import announce
+from server.models import Comment, Document, Proposal, Version
+from server.services.blocks import parts_of
 from server.services.errors import NotFound
 from server.services.library import check_folder, find_document
+from server.services.versions import (
+    DocumentChanged,
+    DocumentText,
+    Reason,
+    add_version,
+    change_draft,
+    document_state,
+    find_version,
+)
 
 IDLE_TIME = timedelta(minutes=5)
 
-# Why a version was created. The interface has a text for each.
-Reason = Literal[
-    "created", "imported", "saved", "left", "idle", "conflict", "before_restore", "restored"
-]
-
-
-@dataclass(frozen=True)
-class DocumentText:
-    id: int
-    name: str
-    folder_id: int | None
-    text: str
-    draft_revision: int
-    current_version_id: int
+# The columns of a `VersionItem`: everything about a version except its text.
+VERSION_ITEM = (
+    Version.id,
+    Version.number,
+    Version.author_type,
+    Version.author_name,
+    Version.reason,
+    Version.restored_number,
+    Version.created_at,
+    Version.proposal_id,
+    Comment.text,
+)
 
 
 @dataclass(frozen=True)
@@ -40,20 +48,14 @@ class VersionItem:
     reason: str
     restored_number: int | None
     created_at: datetime
+    proposal_id: int | None  # for an accepted one, with the comment it answered
+    comment_text: str | None
 
 
 @dataclass(frozen=True)
 class VersionText(VersionItem):
     document_id: int
     text: str
-
-
-class DocumentChanged(Exception):
-    """The draft is not the one the caller started from. Carries the current state."""
-
-    def __init__(self, current: DocumentText) -> None:
-        super().__init__("the document was changed")
-        self.current = current
 
 
 class Texts:
@@ -67,19 +69,38 @@ class Texts:
             document = Document(name=name, folder_id=folder_id, draft_text=text, draft_revision=1)
             session.add(document)
             session.flush()
-            self._add_version(session, document, reason)
-            return _state(session, document)
+            add_version(session, self._clock(), document, reason)
+            announce(session, "tree.changed")
+            return document_state(session, document)
 
     def get(self, document_id: int) -> DocumentText:
         with self._database.read() as session:
-            return _state(session, find_document(session, document_id))
+            return document_state(session, find_document(session, document_id))
+
+    def read(self, document_id: int) -> tuple[DocumentText, list[tuple[int | None, str]]]:
+        """The text for an agent: a version that cannot change any more, in numbered blocks.
+
+        Link definitions have no number.
+        """
+        with self._database.write() as session:
+            document = find_document(session, document_id)
+            add_version(session, self._clock(), document, "before_reading")
+            state = document_state(session, document)
+        blocks: list[tuple[int | None, str]] = []
+        number = 0
+        for element in parts_of(state.text).elements:
+            is_block = element.kind != "definition"
+            number += is_block
+            text = state.text[element.start : element.end]
+            blocks.append((number if is_block else None, text))
+        return state, blocks
 
     def save_draft(self, document_id: int, text: str, draft_revision: int) -> DocumentText:
         """Autosave. Never writes over a text the caller has not seen."""
         with self._database.write() as session:
             document = find_document(session, document_id)
             self._change_draft(session, document, text, draft_revision)
-            return _state(session, document)
+            return document_state(session, document)
 
     def save_version(
         self,
@@ -100,23 +121,17 @@ class Texts:
                 if previous_text == document.draft_text:
                     draft_revision = document.draft_revision
                 self._change_draft(session, document, text, draft_revision)
-            self._add_version(session, document, reason)
-            return _state(session, document)
+            add_version(session, self._clock(), document, reason)
+            return document_state(session, document)
 
     def versions(self, document_id: int) -> list[VersionItem]:
         """The last one first."""
         with self._database.read() as session:
             find_document(session, document_id)
             rows = session.execute(
-                select(
-                    Version.id,
-                    Version.number,
-                    Version.author_type,
-                    Version.author_name,
-                    Version.reason,
-                    Version.restored_number,
-                    Version.created_at,
-                )
+                select(*VERSION_ITEM)
+                .join(Proposal, Proposal.id == Version.proposal_id, isouter=True)
+                .join(Comment, Comment.id == Proposal.comment_id, isouter=True)
                 .where(Version.document_id == document_id)
                 .order_by(Version.number.desc())
             )
@@ -124,7 +139,10 @@ class Texts:
 
     def version(self, version_id: int) -> VersionText:
         with self._database.read() as session:
-            version = _find_version(session, version_id)
+            version = find_version(session, version_id)
+            proposal = session.get(Proposal, version.proposal_id) if version.proposal_id else None
+            comment_id = proposal.comment_id if proposal else None
+            comment = session.get(Comment, comment_id) if comment_id else None
             return VersionText(
                 id=version.id,
                 number=version.number,
@@ -133,6 +151,8 @@ class Texts:
                 reason=version.reason,
                 restored_number=version.restored_number,
                 created_at=version.created_at,
+                proposal_id=version.proposal_id,
+                comment_text=comment.text if comment else None,
                 document_id=version.document_id,
                 text=version.text,
             )
@@ -141,22 +161,23 @@ class Texts:
         """Make an old text the current one. The text before it stays in the history."""
         with self._database.write() as session:
             document = find_document(session, document_id)
-            version = _find_version(session, version_id)
+            version = find_version(session, version_id)
             if version.document_id != document_id:
                 raise NotFound
-            self._add_version(session, document, "before_restore")
+            add_version(session, self._clock(), document, "before_restore")
             if version.text != document.draft_text:
-                document.draft_text = version.text
-                document.draft_revision += 1
-                self._add_version(session, document, "restored", version.number)
-            return _state(session, document)
+                change_draft(session, document, version.text)
+                add_version(
+                    session, self._clock(), document, "restored", restored_number=version.number
+                )
+            return document_state(session, document)
 
     def save_idle_drafts(self) -> None:
         """Create the versions of the documents nobody has typed in for five minutes."""
         with self._database.write() as session:
             ready = Document.draft_saved_at <= self._clock() - IDLE_TIME
             for document in session.scalars(select(Document).where(ready)):
-                self._add_version(session, document, "idle")
+                add_version(session, self._clock(), document, "idle")
 
     def _change_draft(
         self, session: Session, document: Document, text: str, draft_revision: int | None
@@ -165,61 +186,6 @@ class Texts:
         if text == document.draft_text:
             return
         if draft_revision != document.draft_revision:
-            raise DocumentChanged(_state(session, document))
-        document.draft_text = text
-        document.draft_revision += 1
+            raise DocumentChanged(document_state(session, document))
+        change_draft(session, document, text)
         document.draft_saved_at = self._clock()
-
-    def _add_version(
-        self,
-        session: Session,
-        document: Document,
-        reason: Reason,
-        restored_number: int | None = None,
-    ) -> None:
-        document.draft_saved_at = None
-        last = _last_version(session, document.id)
-        if last is not None and last.text == document.draft_text:
-            return
-        session.add(
-            Version(
-                document_id=document.id,
-                number=last.number + 1 if last else 1,
-                text=document.draft_text,
-                author_type="user",
-                reason=reason,
-                restored_number=restored_number,
-                created_at=self._clock(),
-            )
-        )
-        session.flush()
-
-
-def _last_version(session: Session, document_id: int) -> Version | None:
-    return session.scalar(
-        select(Version)
-        .where(Version.document_id == document_id)
-        .order_by(Version.number.desc())
-        .limit(1)
-    )
-
-
-def _find_version(session: Session, version_id: int) -> Version:
-    version = session.get(Version, version_id)
-    if version is None:
-        raise NotFound
-    find_document(session, version.document_id)
-    return version
-
-
-def _state(session: Session, document: Document) -> DocumentText:
-    last = _last_version(session, document.id)
-    assert last is not None, "a document always has a version"
-    return DocumentText(
-        id=document.id,
-        name=document.name,
-        folder_id=document.folder_id,
-        text=document.draft_text,
-        draft_revision=document.draft_revision,
-        current_version_id=last.id,
-    )

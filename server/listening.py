@@ -8,8 +8,11 @@ would be the device's own claim, and with it a device could avoid the wait after
 import socket
 import sys
 
+import uvicorn
 from starlette.types import ASGIApp, Receive, Scope, Send
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+
+from server.events import Events
 
 
 class ProxyHeaders:
@@ -28,9 +31,25 @@ class ProxyHeaders:
             await self._app(scope, receive, send)
 
 
+class Server(uvicorn.Server):
+    """Ends the event streams before it stops. It would otherwise wait for browsers to leave."""
+
+    def __init__(self, config: uvicorn.Config, events: Events) -> None:
+        super().__init__(config)
+        self._events = events
+
+    async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
+        self._events.close()
+        await super().shutdown(sockets)
+
+
 def open_port(host: str, port: int) -> socket.socket:
     family = socket.AF_INET6 if ":" in host else socket.AF_INET
     try:
-        return socket.create_server((host, port), family=family)
+        opened = socket.create_server((host, port), family=family)
     except OSError as error:
         sys.exit(f"Port {port} of {host} cannot be opened: {error.strerror}")
+    # Its connections take this over: small parts, such as an event, are sent at once and do not
+    # wait up to 40 ms for the browser's answer to the part before.
+    opened.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    return opened

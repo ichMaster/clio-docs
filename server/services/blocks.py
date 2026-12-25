@@ -6,6 +6,7 @@ ones. Every document in samples/ is compared on both sides with samples/blocks.j
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 
 from markdown_it import MarkdownIt
 from markdown_it.rules_block import StateBlock
@@ -16,8 +17,7 @@ BOM = "\ufeff"
 LINE_END = re.compile(r"\r\n|\n|\r")
 FRONT_MATTER = re.compile(r"---[ \t]*(?:\n.*)*?\n---[ \t]*(?=\n|$)")
 
-TABLE_CELL = r"[ \t]*:?-+:?[ \t]*"
-TABLE_DELIMITER = re.compile(rf"\|?{TABLE_CELL}(?:\|{TABLE_CELL})*\|?[ \t]*")
+TABLE_DELIMITER_CELL = re.compile(r":?-+:?")
 
 # The names of the parser on the editor's side.
 KINDS = {
@@ -47,6 +47,18 @@ class Block:
     end: int
 
 
+@dataclass(frozen=True)
+class Parts:
+    """The top-level elements of a text, and the units in which two edits are merged.
+
+    A unit is an element, but of a list each item and of a table each row; the header of a table and
+    the separator row under it are one unit (ARCHITECTURE.md §Accepting a proposal).
+    """
+
+    elements: tuple[Block, ...]
+    units: tuple[Block, ...]
+
+
 def _table(state: StateBlock, start: int, end: int, silent: bool) -> bool:
     """Find a table as the editor does.
 
@@ -61,8 +73,11 @@ def _table(state: StateBlock, start: int, end: int, silent: bool) -> bool:
 
     if start + 1 >= end or not is_inside(start) or not is_inside(start + 1):
         return False
-    delimiter = line(start + 1)
-    if not TABLE_DELIMITER.fullmatch(delimiter) or not re.search("[|:]", delimiter):
+    delimiter = line(start + 1).strip(" \t")
+    cells = delimiter.removeprefix("|").removesuffix("|").split("|")
+    if not all(TABLE_DELIMITER_CELL.fullmatch(cell.strip(" \t")) for cell in cells):
+        return False
+    if "|" not in delimiter and ":" not in delimiter:
         return False
     if _cells(line(start)) != _cells(delimiter):
         return False
@@ -105,6 +120,12 @@ _PARSER = _parser()
 
 def blocks_of(text: str) -> list[Block]:
     """The numbered blocks. Link definitions are left out: they have no number."""
+    return [element for element in parts_of(text).elements if element.kind != "definition"]
+
+
+@lru_cache(maxsize=64)
+def parts_of(text: str) -> Parts:
+    """The elements and units in their order. The same texts are asked for again and again."""
     offset = len(BOM) if text.startswith(BOM) else 0
     starts, ends = [offset], []
     for match in LINE_END.finditer(text, offset):
@@ -118,12 +139,23 @@ def blocks_of(text: str) -> list[Block]:
             after -= 1
         return Block(kind, first + 1, after, starts[first], ends[after - 1])
 
-    blocks = []
+    elements, units = [], []
     if matter := FRONT_MATTER.match("\n".join(lines)):
         count = matter.group().count("\n") + 1
-        blocks.append(block("yaml", 0, count))
+        elements.append(block("yaml", 0, count))
+        units.append(elements[0])
         lines[:count] = [""] * count
     for token in _PARSER.parse("\n".join(lines)):
-        if token.level == 0 and token.map and token.type != "definition":
-            blocks.append(block(KINDS[token.type], *token.map))
-    return blocks
+        if token.level == 0 and token.map:
+            element = block(KINDS[token.type], *token.map)
+            elements.append(element)
+            if element.kind == "table":
+                units.append(block("header", token.map[0], token.map[0] + 2))
+                units += [
+                    block("row", row, row + 1) for row in range(token.map[0] + 2, token.map[1])
+                ]
+            elif element.kind != "list":
+                units.append(element)
+        elif token.level == 1 and token.type == "list_item_open" and elements[-1].kind == "list":
+            units.append(block("item", *token.map))
+    return Parts(tuple(elements), tuple(units))

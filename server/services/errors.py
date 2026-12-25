@@ -1,4 +1,4 @@
-"""What a service function can refuse. REST turns it into a status (server/errors.py)."""
+"""What several service functions can refuse. REST turns it into a status (server/errors.py)."""
 
 
 class NotFound(Exception):
