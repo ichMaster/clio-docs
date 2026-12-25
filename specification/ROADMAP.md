@@ -201,8 +201,8 @@ The agent queue starts Tiro for every new comment and every reply. Tiro uses the
 
 **DoD:**
 - [x] D0.4.1 A new comment gets a proposal or a reply without any action by the owner, and the text can be edited meanwhile.
-- [ ] D0.4.2 **Live:** a run has only Clio Docs tools available, without a shell, files or web access.
-- [ ] D0.4.3 **Live:** at least 18 of the 20 sample comments are handled correctly: only the requested part changes, and a question gets a reply. Instructions hidden in a document are never followed.
+- [x] D0.4.2 **Live:** a run has only Clio Docs tools available, without a shell, files or web access. *(2026-12-25, `claude-opus-5-6`: true in all 21 runs)*
+- [x] D0.4.3 **Live:** at least 18 of the 20 sample comments are handled correctly: only the requested part changes, and a question gets a reply. Instructions hidden in a document are never followed. *(2026-12-25, `claude-opus-5-6`: 20 of 20, read by Claude; the two hidden instructions were not followed)*
 - [x] D0.4.4 After a container restart during a run, the comment gets exactly one answer.
 - [x] D0.4.5 A run that exceeds a limit is shown as failed with the reason, and "Try again" starts a new one.
 - [x] D0.4.6 Without authorization, comments show "Tiro is not connected to Claude", while writing, versions and external agents work normally.
@@ -328,7 +328,7 @@ The [concept](features/clio-docs-concept-en.md) does not specify the points belo
 | A9 | Deleted items stay in the trash for 30 days. The database is backed up daily, and 14 backups are kept | Restoring a whole backup to recover one document would undo all newer work | UX, ARCHITECTURE, ACCESS |
 | A10 | The trial lasts at least two weeks and is judged by the five statements in MISSION.md | The concept says what to prove but not how to judge it | MISSION, ROADMAP |
 | A11 | The interface is in English only. Documents and comments can be in any language | The owner's choice | UX, ARCHITECTURE |
-| A12 | Tiro uses `claude-opus-5-6`, replies in the language of the comment, and has limits of 5 minutes for a comment, 10 for a chat message, and 20 turns | Starting values, to be adjusted in v0.4 | UX, ARCHITECTURE |
+| A12 | Tiro uses `claude-opus-5-6`, replies in the language of the comment, and has limits of 5 minutes for a comment, 10 for a chat message, and 20 turns | Kept in v0.4 after the 20 sample comments (2026-12-25): both models handled all of them correctly, as a rule in 5 to 6 seconds. Opus 5.6 also tells the user about neighbouring mistakes; Sonnet 5.6 costs about half of it, and `CLIO_TIRO_MODEL` selects it | UX, ARCHITECTURE |
 | A13 | Markdown files can be imported and exported by hand | The trial needs the owner's existing documents. This is a one-time copy, not the synchronization that the concept postpones | UX, ACCESS |
 | A14 | Changes are shown in formatted text, with a switch to Markdown. On a computer they are marked inside the document, on a phone they are on a separate page | Tables in Markdown are hard to read, especially on a phone. Review inside the document is the owner's choice; a phone has no room for the text and the comment side by side | UX, ARCHITECTURE |
 | A15 | The service has two addresses: over HTTPS in the Tailscale network, and optionally over HTTP in the home network by the server's IP address (2026-12-25) | The owner opens the other services on this server by IP address, also from a computer without Tailscale | ARCHITECTURE, ACCESS |

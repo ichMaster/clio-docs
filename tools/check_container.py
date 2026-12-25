@@ -2,8 +2,9 @@
 """Start an image with deploy/compose.yaml, as the server does, and check it.
 
 Usage: tools/check_container.py <image>. It checks that the container starts with only the
-documented variables (D0.1.1), and that a session survives a restart and a new container (D0.1.4).
-Uses only the standard library and Docker.
+documented variables (D0.1.1), that a session survives a restart and a new container (D0.1.4), and
+that Tiro's program runs in it. Without an authorization that program ends before it asks Claude
+anything, and the comment says so (D0.4.6). Uses only the standard library and Docker.
 """
 
 import json
@@ -94,6 +95,29 @@ def expect(what: str, actual: object, expected: object) -> None:
     print(f"check_container: {what}: ok")
 
 
+def answer(container: Container, cookie: str) -> object:
+    """Why Tiro could not answer a new comment."""
+    body: dict[str, object] = {"name": "Check", "text": "One paragraph."}
+    _, document, _ = container.request("POST", "/api/documents", body, cookie)
+    assert isinstance(document, dict)
+    path = f"/api/documents/{document['id']}/comments"
+    body = {
+        "draft_revision": 1,
+        "block_index": 1,
+        "block_text": "One paragraph.",
+        "text": "Shorter.",
+    }
+    container.request("POST", path, body, cookie)
+    for _ in range(120):
+        _, found, _ = container.request("GET", path, cookie=cookie)
+        assert isinstance(found, dict)
+        (comment,) = found["comments"]
+        if comment["status"] not in ("waiting", "working"):
+            return comment["failure"]
+        time.sleep(0.5)
+    return f"still {comment['status']}"
+
+
 def main(image: str) -> None:
     subprocess.run(["docker", "tag", image, f"{IMAGE}:{TAG}"], check=True)
     with tempfile.TemporaryDirectory() as name:
@@ -137,6 +161,9 @@ def main(image: str) -> None:
                 container.wait()
                 status, _, _ = container.request("GET", "/api/session", cookie=cookie)
                 expect(f"D0.1.4 the session after `{how[0]}`", status, 200)
+            expect(
+                "D0.4.6 a comment without authorization", answer(container, cookie), "not_connected"
+            )
             expect(
                 "no session without the cookie", container.request("GET", "/api/session")[0], 401
             )

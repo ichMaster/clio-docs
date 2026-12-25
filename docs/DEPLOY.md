@@ -12,7 +12,7 @@ In the examples, replace `server.example.ts.net` with the server's name in Tails
 | Your computer, this repository | `deploy/deploy.sh`, and `deploy/.server` with the SSH name of the server (git ignores it) |
 | Server, `~/clio-docs/clio.env` | The configuration and the secrets. You write it; no script reads or copies it |
 | Server, `~/clio-docs/compose.override.yaml` | Optional: the address in the home network. You write it |
-| Server, `~/clio-docs/data/` | The library: the SQLite file, and `backups/` with its daily copies ([BACKUP.md](BACKUP.md)) |
+| Server, `~/clio-docs/data/` | The library: the SQLite file, `backups/` with its daily copies ([BACKUP.md](BACKUP.md)), and `claude/` with the files of Tiro's program |
 | Server, `~/clio-docs/compose.yaml`, `.env` and `working-tags` | Written by the script: the container, the tag of the image that was started, and the last two tags that worked |
 
 ## First deployment
@@ -62,6 +62,34 @@ You need Docker 28 or newer with the compose plugin and Tailscale on the server,
    The last line must be `deploy: OK: … runs and /health answers`.
 
 5. **Check.** Connect the phone to Tailscale, open `https://server.example.ts.net:8220` and sign in. Do the same on the computer, or open its address in the home network.
+
+## Connect Tiro to Claude
+
+Tiro, the built-in agent, answers comments with your own Claude subscription (Pro, Max, Ultra, Team or Enterprise). Without it everything else works, and new comments say "Tiro is not connected to Claude".
+
+1. On a computer with Claude Code and a browser, run `claude setup-token` and approve the request. It prints a token that is valid for one year.
+
+2. On the server, add the token to `clio.env`:
+
+   ```bash
+   nano ~/clio-docs/clio.env
+   ```
+
+   ```text
+   CLAUDE_CODE_OAUTH_TOKEN=…the printed token…
+   ```
+
+   Do not set `ANTHROPIC_API_KEY`: every answer would then be charged to that key.
+
+3. Restart the service:
+
+   ```bash
+   cd ~/clio-docs && docker compose up --detach
+   ```
+
+4. Open Settings. After the first answer it says "Connected to your Claude subscription". On the comments that Tiro could not answer before, press "Try again".
+
+Repeat these steps when the token has ended or you have revoked it. Tiro needs about 1 GB of free memory while it works. To use a faster model, add `CLIO_TIRO_MODEL=claude-sonnet-5-6` to `clio.env`.
 
 ## The address in the home network
 
@@ -117,6 +145,8 @@ Devices that are signed in stay signed in. To sign them out, use "Sign out on al
 | `cannot assign requested address` when the container starts | The server does not have the IP address written in `compose.override.yaml`: it is mistyped, or the router gave the server another one (`hostname -I`). Docker then does not start the container at all, so the address in Tailscale is closed too. Correct the file or delete it, and run `docker compose up --detach` |
 | Only the address in the home network does not answer | Compare it with the server's current one (`hostname -I`), and check that `compose.override.yaml` names port 8221 as above |
 | "The request was refused. Open Clio Docs at its usual address and try again." | `CLIO_PUBLIC_URL` in `clio.env`, or `CLIO_HOME_URL` in `compose.override.yaml`, differs from the address in the browser. Correct it and run `docker compose up --detach` |
+| Comments say "Tiro is not connected to Claude" | The token is missing, mistyped or has ended: see [Connect Tiro to Claude](#connect-tiro-to-claude) |
+| Comments say "Tiro could not answer" | The comment names the reason. `docker compose logs --tail 50` has a line for every failed run |
 | The log says `Configuration: …` | The named variable in `clio.env` or `compose.override.yaml` is missing or wrong |
 | The log says `unable to open database file` | `~/clio-docs/data` does not belong to the user with the id 1000 |
 | "Too many wrong passwords" and you cannot wait | `docker compose restart` on the server resets the delay |

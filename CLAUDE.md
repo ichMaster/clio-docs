@@ -78,7 +78,9 @@ Before the first run: `uv sync`, `npm --prefix web ci`, `npm --prefix web exec -
 
 To run the application, build the interface with `npm --prefix web run build`, make a password hash with `uv run python -m server.hash_password`, and start `uv run python -m server` with `CLIO_PUBLIC_URL=http://127.0.0.1:8220`, `CLIO_DATA_DIR=.data` and the printed `CLIO_PASSWORD_HASH`. While working on the interface, also run `npm --prefix web run dev` and set `CLIO_PUBLIC_URL=http://127.0.0.1:5177`, the address of that development server.
 
-CI (`.github/workflows/ci.yml`) runs the same gates on every push, builds the Docker image and requests `/health`. The gates never call Claude and need no network or secret. `python3 tools/check_container.py <image>` checks a built image in Docker. The **Live** checks have a separate command, recorded here in v0.4; it uses the owner's Claude subscription.
+CI (`.github/workflows/ci.yml`) runs the same gates on every push, builds the Docker image and requests `/health`. The gates never call Claude and need no network or secret. `python3 tools/check_container.py <image>` checks a built image in Docker.
+
+The **Live** checks have a separate command, which uses the owner's Claude subscription: `uv run python -m tests.live` lets Tiro answer the 20 comments of `tests/live/comments.yaml` (`--only 3,7` for some of them, `--long 300000` for one long document, `--out <folder>` to read the answers). Run it when the model, `server/tiro/instructions.md`, the MCP tools or the version of the Agent SDK changes. Started with `python -m server`, the application calls Claude for every comment; `python -m tests.tiro` starts it with the test agent.
 
 ## How to work in this repo
 
