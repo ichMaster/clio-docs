@@ -311,6 +311,21 @@ test('UC-2 an open document is renamed, moved and deleted', async ({ page }) => 
   await expect(page.getByRole('heading', { name: 'Document not found' })).toBeVisible();
 });
 
+test('the menu is inside the screen of a narrow phone', async ({ page }) => {
+  await open(page, 'one\n');
+  await page.getByText('one').click();
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 700 });
+    const summary = page.getByLabel('Actions: Concept');
+    await summary.click();
+    const items = page.locator('.document .menu-items');
+    await expect(items.getByRole('button', { name: 'Rename' })).toBeInViewport({ ratio: 1 });
+    await expect(items.getByRole('button', { name: 'Move to trash' })).toBeInViewport({ ratio: 1 });
+    await summary.click();
+    await expect(items).toBeHidden();
+  }
+});
+
 test('D0.2.3 the exported file has the last words', async ({ page }) => {
   await open(page, 'one\r\n\r\ntwo');
   await type(page, 'one', ' A');
