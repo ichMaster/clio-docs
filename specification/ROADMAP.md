@@ -10,7 +10,7 @@ The order gets the main cycle of comment, proposal, acceptance and version worki
 
 | Version | Status | Releases |
 |---------|--------|----------|
-| v0 — The prototype | 🟡 In progress | `0.1.0` |
+| v0 — The prototype | 🟡 In progress | `0.1.0`, `0.2.0` |
 
 **Progress by phase**
 
@@ -18,14 +18,14 @@ The order gets the main cycle of comment, proposal, acceptance and version worki
 |-------|--------|---------|----------|-----------------------|---------|
 | Specifications | ✅ Closed | 2026-12-24 18:13 | 2026-12-25 00:22 | 47 min | — |
 | [v0.1 — Service](#v01--service) | ✅ Closed | 2026-12-25 00:59 | 2026-12-25 03:44 | 78 min | `0.1.0` |
-| [v0.2 — Library and editor](#v02--library-and-editor) | 🟡 In progress | 2026-12-25 03:45 | — | — | — |
+| [v0.2 — Library and editor](#v02--library-and-editor) | ✅ Closed | 2026-12-25 03:45 | 2026-12-25 06:26 | about 125 min | `0.2.0` |
 | [v0.3 — Comments and proposals](#v03--comments-and-proposals) | 🔲 Planned | — | — | — | — |
 | [v0.4 — Tiro answers comments](#v04--tiro-answers-comments) | 🔲 Planned | — | — | — | — |
 | [v0.5 — Chat](#v05--chat) | 🔲 Planned | — | — | — | — |
 | [v0.6 — Phone and Mac app](#v06--phone-and-mac-app) | 🔲 Planned | — | — | — | — |
 | [v0.7 — Trial](#v07--trial) | 🔲 Planned | — | — | — | — |
 
-Working time runs from the owner's message to Claude's last action in reply. The time the owner spends reading, testing or away is not counted. `python3 tools/claude_time.py` calculates it from the Claude Code session logs on the owner's computer; `--since` and `--until` select one phase. The result is recorded when the phase is released, because Claude Code deletes old logs.
+Working time runs from the owner's message to Claude's last action in reply. The time the owner spends reading, testing or away is not counted. `python3 tools/claude_time.py` calculates it from the Claude Code session logs on the owner's computer; `--since` and `--until` select one phase. The result is recorded when the phase is released, because Claude Code deletes old logs. v0.2, v0.3 and v0.4 were built after one message of the owner, and the first functions of v0.3 were written while the corrections of v0.2 were being checked. The time of these three phases is therefore divided between them by estimate.
 
 **Rules for the DoD and tests**
 
@@ -42,7 +42,7 @@ Working time runs from the owner's message to Claude's last action in reply. The
 
 ## v0 — The prototype
 
-**Status:** 🟡 In progress — v0.2 is being built.
+**Status:** 🟡 In progress — v0.3 is next.
 
 The complete cycle for one user: write a document, comment on a paragraph, get a proposed edit from Tiro or an external agent, accept it as a new version. It works in the browser, on the phone and in a Mac app, and ends with a trial that decides whether the idea works. What the prototype has to prove is in [MISSION.md](MISSION.md#what-the-prototype-has-to-prove).
 
@@ -98,7 +98,7 @@ Stand up the repository, the gates and CI before the first feature, then the sma
 
 ### v0.2 — Library and editor
 
-**Status:** 🟡 In progress — [plan](roadmap/implementation/v0.2.md).
+**Status:** ✅ Closed — released `0.2.0`; the owner's check D0.2.10 is open. [Plan, decisions and review](roadmap/implementation/v0.2.md).
 
 **Goal:** documents can be brought in, written, saved and restored.
 

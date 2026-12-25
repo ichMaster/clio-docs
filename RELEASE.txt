@@ -1,5 +1,18 @@
 Clio Docs — Release notes
 
+Version 0.2.0 (2026-12-25)
+---------------------------
+- Documents and folders can be created, renamed, moved and deleted; deleted
+  ones stay in the trash for 30 days
+- Markdown files can be imported, one document can be downloaded, and the whole
+  library as a ZIP archive
+- The editor shows formatting while you type and leaves the Markdown of blocks
+  you did not edit exactly as it was
+- Text is saved by itself, also after a lost connection. If a document was
+  changed on another device, you choose which text to keep
+- Every document has a history: versions can be compared and restored
+- The library is backed up every day, and the last 14 backups are kept
+
 Version 0.1.0 (2026-12-25)
 ---------------------------
 - The service runs in one Docker container on the owner's server
