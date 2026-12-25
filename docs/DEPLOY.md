@@ -8,7 +8,7 @@ In the examples, replace `server.example.ts.net` with the server's name in Tails
 
 | Place | What it holds |
 | --- | --- |
-| GitHub container registry, `ghcr.io/ichmaster/clio-docs` | The images: `sha-<commit>` for every commit of `main`, `vA.B.C` for every release |
+| GitHub container registry, `ghcr.io/ichmaster/clio-docs` | The images: `sha-<commit>` for the last commit of every push to `main`, `vA.B.C` for every release |
 | Your computer, this repository | `deploy/deploy.sh`, and `deploy/.server` with the SSH name of the server (git ignores it) |
 | Server, `~/clio-docs/clio.env` | The configuration and the secrets. You write it; no script reads or copies it |
 | Server, `~/clio-docs/data/` | The library: the SQLite file |

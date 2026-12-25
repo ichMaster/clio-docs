@@ -14,6 +14,8 @@ def test_d0_1_8_ci_runs_the_gates_on_every_push() -> None:
     assert "\non:\n  push:\n  pull_request:\n" in workflow  # no filter by branch
     assert "python3 tools/gates.py" in workflow
     assert "continue-on-error" not in workflow
+    # A concurrency group cancels waiting runs, so a commit between two others stays unchecked.
+    assert "concurrency:" not in workflow
 
 
 def test_d0_1_8_a_failing_command_is_reported(tmp_path: Path) -> None:
