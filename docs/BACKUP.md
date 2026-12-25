@@ -38,9 +38,10 @@ The whole library returns to the state of that day. To get back one document, lo
    ```bash
    cd ~/clio-docs
    docker compose stop
-   mkdir before-restore
-   mv data/clio.db* before-restore/
+   mv data/clio.db* "$(mktemp -d "before-restore-$(date +%F)-XXXX")/"
    ```
+
+   Every restore puts the library into a new folder, so a second attempt with another backup does not replace what the first one put aside.
 
 2. Copy the backup to the place of the library and start the service:
 
@@ -49,6 +50,6 @@ The whole library returns to the state of that day. To get back one document, lo
    docker compose up --detach
    ```
 
-3. Open Clio Docs and look at the documents. You may have to sign in again. When everything is there, delete `before-restore`.
+3. Open Clio Docs and look at the documents. You may have to sign in again. When everything is there, delete the folders `before-restore-…`.
 
 A backup can be opened by the version of Clio Docs that wrote it and by every newer one.
